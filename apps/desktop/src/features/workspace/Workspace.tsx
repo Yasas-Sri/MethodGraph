@@ -7,7 +7,7 @@ import { OutlineTab } from "../reader/OutlineTab";
 import { ReproducibilityTab } from "../reader/ReproducibilityTab";
 import type { LayoutFn } from "../reader/layout";
 import { useReaderStore } from "../reader/readerStore";
-import type { JobId, OpenProject, Parser } from "../../lib/backend/Backend";
+import type { JobId, OpenProject, Parser, RunInfo } from "../../lib/backend/Backend";
 import { useBackend } from "../../lib/backend/backendContext";
 import { backendError } from "../../lib/backend/errors";
 import { useJob } from "../jobs/useJob";
@@ -17,6 +17,8 @@ import { ExtractionPanel } from "../extraction/ExtractionPanel";
 import { ParseStatus, ParseWarnings } from "./ParsePanel";
 import { useGraphEditor } from "../editing/useGraphEditor";
 import { ValidationBar } from "../editing/ValidationBar";
+import { ReviewQueue } from "../review/ReviewQueue";
+import { latestRunId } from "../review/reviewQueue";
 import type { Graph } from "../../lib/types/generated/graph";
 
 const TABS = ["Graph", "Reproducibility", "Notation", "Outline"] as const;
@@ -45,6 +47,24 @@ export function Workspace({
   const [extracting, setExtracting] = useState(false);
   const setGraph = useCallback((graph: Graph) => setProject((p) => p && { ...p, graph }), []);
   const editor = useGraphEditor(projectId, project?.graph ?? null, setGraph);
+  const mode = useReaderStore((s) => s.mode);
+  const setMode = useReaderStore((s) => s.setMode);
+  const [fetched, setFetched] = useState<{ id: string; info: RunInfo } | null>(null);
+  const runId = project?.graph ? latestRunId(project.graph) : null;
+  const run = fetched && fetched.id === runId ? fetched.info : null;
+
+  // Review mode's duplicate and missing-component hints live in the run's run.json.
+  useEffect(() => {
+    if (mode !== "review" || !runId) return;
+    let live = true;
+    backend
+      .getRun(projectId, runId)
+      .then((info) => live && setFetched({ id: runId, info }))
+      .catch(() => {}); // no run.json (e.g. a hand-built graph): the queue works without hints
+    return () => {
+      live = false;
+    };
+  }, [backend, projectId, runId, mode]);
 
   const parse = useCallback(
     async (parser?: Parser) => {
@@ -60,7 +80,7 @@ export function Workspace({
 
   useEffect(() => {
     useReaderStore.getState().select(null); // a selection from another project means nothing here
-    useReaderStore.getState().setEditingGraph(false);
+    useReaderStore.getState().setMode("read");
     let live = true;
     Promise.all([backend.openProject(projectId), backend.readPdfBytes(projectId)])
       .then(([p, bytes]) => {
@@ -131,6 +151,24 @@ export function Workspace({
             {project.project.paperTitle ?? project.project.name}
           </span>
         )}
+        {project?.graph && (
+          <div role="group" aria-label="Mode" className="ml-auto flex rounded border text-sm">
+            {(["read", "review"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                className={`px-3 py-1 ${mode === m ? "bg-neutral-900 text-white" : "text-neutral-700"}`}
+                onClick={() => {
+                  setMode(m);
+                  if (m === "review") setTab("Graph");
+                }}
+              >
+                {m === "read" ? "Read" : "Review"}
+              </button>
+            ))}
+          </div>
+        )}
         <RemoteBadge />
       </header>
       {error && <p className="p-4 text-red-700">{error}</p>}
@@ -160,6 +198,7 @@ export function Workspace({
                     onOpen={(p) => {
                       setProject(p);
                       setExtracting(false);
+                      setMode("review"); // a fresh candidate is all unreviewed
                     }}
                   />
                 ) : project.graph === null ? (
@@ -226,6 +265,11 @@ export function Workspace({
             <section className="min-h-0 flex-[3]" aria-label="PDF">
               {pdf && <PdfViewer bytes={pdf} graph={project.graph} />}
             </section>
+            {project.graph && mode === "review" && (
+              <div className="max-h-[40%] shrink-0 overflow-y-auto border-t bg-white">
+                <ReviewQueue graph={project.graph} run={run} onEdit={editor.edit} />
+              </div>
+            )}
             <aside
               className="min-h-0 flex-[2] overflow-y-auto border-t bg-white"
               aria-label="Inspector"

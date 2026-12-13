@@ -113,13 +113,14 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
   const centered = useRef(0);
   const searchBox = useRef<HTMLInputElement>(null);
   const editingGraph = useReaderStore((s) => s.editingGraph);
+  const reviewing = useReaderStore((s) => s.mode === "review");
   const setEditingGraph = useReaderStore((s) => s.setEditingGraph);
   const editing = editingGraph && onEdit !== undefined;
   const [picker, setPicker] = useState<Picker | null>(null);
   const [drag, setDrag] = useState<{ id: string; position: { x: number; y: number } } | null>(null);
   const view = useMemo(
-    () => buildView(graph, collapsed, { phase, showAuxiliary }),
-    [graph, collapsed, phase, showAuxiliary],
+    () => buildView(graph, collapsed, { phase, showAuxiliary, showRejected: reviewing }),
+    [graph, collapsed, phase, showAuxiliary, reviewing],
   );
   const hits = useMemo(() => searchNodes(graph, query), [graph, query]);
   const selection = useReaderStore((s) => s.selection);
@@ -225,7 +226,8 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
       const actions: Record<string, () => void> = {
         "/": () => searchBox.current?.focus(),
         f: () => void fitView({ padding: 0.1, duration: 300 }),
-        e: () => stage && stage.collapsed && toggle(stage.node.id),
+        // In Review mode E is the queue's Edit (ui-spec §9).
+        e: () => !reviewing && stage && stage.collapsed && toggle(stage.node.id),
         c: () => stage && !stage.collapsed && toggle(stage.node.id),
         "1": () => setPhase("all"),
         "2": () => setPhase("training"),
@@ -244,7 +246,19 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, selectedId, laidOut, select, fitView, toggle, editing, graph, selection, onEdit]);
+  }, [
+    active,
+    selectedId,
+    laidOut,
+    select,
+    fitView,
+    toggle,
+    editing,
+    graph,
+    selection,
+    onEdit,
+    reviewing,
+  ]);
 
   // Node boxes in absolute flow coordinates (layout boxes are parent-relative); expanded stages
   // are the drop targets for re-parenting.

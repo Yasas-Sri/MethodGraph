@@ -41,6 +41,8 @@ export interface ViewOptions {
   showAuxiliary?: boolean;
   /** ui-spec §3.3: hide nodes of the other phase; `both` always shows. A stage stays while it holds a shown node. */
   phase?: PhaseFilter;
+  /** Review mode keeps rejected items (struck through, graph-schema.md §5) so they can be undone. */
+  showRejected?: boolean;
 }
 
 const AUXILIARY: ReadonlySet<EdgeType> = new Set(["related_to", "derived_from"]);
@@ -59,7 +61,7 @@ export function buildView(
   opts: ViewOptions = {},
 ): GraphView {
   // Rejected items are hidden in Read mode, along with their descendants and edges.
-  const live = graph.nodes.filter((n) => n.review_status !== "rejected");
+  const live = graph.nodes.filter((n) => opts.showRejected || n.review_status !== "rejected");
   const byId = new Map(live.map((n) => [n.id, n]));
   const verification = new Map(graph.evidence.map((e) => [e.id, e.verification]));
 
@@ -117,7 +119,7 @@ export function buildView(
 
   const merged = new Map<string, Edge[]>();
   for (const e of graph.edges) {
-    if (e.review_status === "rejected") continue;
+    if (e.review_status === "rejected" && !opts.showRejected) continue;
     if (!opts.showAuxiliary && AUXILIARY.has(e.type)) continue;
     const s = rep.get(e.source);
     const t = rep.get(e.target);

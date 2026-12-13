@@ -18,7 +18,11 @@ export function MethodNode({ data, selected }: NodeProps<MethodFlowNode>) {
     >
       <Handle type="target" position={Position.Left} className={HANDLE} />
       <Icon className="size-4 shrink-0" aria-label={node.type} />
-      <span className="line-clamp-2 min-w-0 flex-1 leading-tight">{node.name}</span>
+      <span
+        className={`line-clamp-2 min-w-0 flex-1 leading-tight ${node.review_status === "rejected" ? "line-through opacity-50" : ""}`}
+      >
+        {node.name}
+      </span>
       <NodeBadges view={data.view} phase={false} />
       {/* Phase as a tab on the top border, so it never takes room from the name. */}
       <span className="absolute -top-2 left-3">

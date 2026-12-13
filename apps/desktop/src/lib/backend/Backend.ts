@@ -64,6 +64,10 @@ export interface RunInfo {
   quotes?: { exact: number; fuzzy: number; failed: number };
   demoted_to_inferred?: string[];
   dropped?: unknown[];
+  /** Uncertain E5 matches, kept apart for review (W004 in Review mode). */
+  possible_duplicates?: string[][];
+  /** E8 suggestions, never added automatically. */
+  missing_components?: { name: string; passage_id: string; quote: string }[];
 }
 
 /** Progress, result and error events of a job; the job id is the worker request id. */

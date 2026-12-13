@@ -184,7 +184,7 @@ function RunSummary({ summary, onOpen }: { summary: Summary; onOpen: () => void 
         className="rounded bg-neutral-900 px-3 py-1.5 text-white"
         onClick={onOpen}
       >
-        Open graph
+        Open in Review
       </button>
     </section>
   );

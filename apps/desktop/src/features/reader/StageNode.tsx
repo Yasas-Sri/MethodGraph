@@ -31,7 +31,11 @@ export function StageNode({ data, selected }: NodeProps<StageFlowNode>) {
           <Chevron className="size-4" />
         </button>
         <Icon className="size-4 shrink-0" aria-label={node.type} />
-        <span className="line-clamp-2 min-w-0 flex-1 leading-tight">{node.name}</span>
+        <span
+          className={`line-clamp-2 min-w-0 flex-1 leading-tight ${node.review_status === "rejected" ? "line-through opacity-50" : ""}`}
+        >
+          {node.name}
+        </span>
         <NodeBadges view={view} />
       </div>
       {view.collapsed && (

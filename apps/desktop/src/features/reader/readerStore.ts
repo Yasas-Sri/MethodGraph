@@ -18,6 +18,9 @@ interface ReaderState {
   /** "Edit graph" (ui-spec §4/§7): structural editing on the canvas and in the inspector. */
   editingGraph: boolean;
   setEditingGraph: (on: boolean) => void;
+  /** ui-spec §1: Read (default) or Review. Review turns structural editing on (ui-spec §7). */
+  mode: "read" | "review";
+  setMode: (mode: "read" | "review") => void;
   select: (selection: Selection) => void;
   focusEvidence: (id: string) => void;
   setLocated: (located: Located) => void;
@@ -31,6 +34,8 @@ export const useReaderStore = create<ReaderState>((set) => ({
   located: null,
   editingGraph: false,
   setEditingGraph: (editingGraph) => set({ editingGraph }),
+  mode: "read",
+  setMode: (mode) => set({ mode, editingGraph: mode === "review" }),
   select: (selection) => set({ selection }),
   focusEvidence: (id) =>
     set((s) => ({ focusedEvidenceId: id, focusSeq: s.focusSeq + 1, located: null })),

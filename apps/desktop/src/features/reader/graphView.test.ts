@@ -77,6 +77,10 @@ describe("buildView", () => {
     expect(
       view.edges.some((e) => e.edges.some((x) => ["e_01", "e_05", "e_07"].includes(x.id))),
     ).toBe(false);
+    // Review mode keeps them, so they can be struck through and undone.
+    const review = buildView(g, new Set(), { showRejected: true });
+    expect(review.nodes.some((v) => v.node.id === "comp_score_norm")).toBe(true);
+    expect(review.edges.some((e) => e.id === "e_01")).toBe(true);
   });
 
   test("auxiliary edge types are hidden unless asked for", () => {

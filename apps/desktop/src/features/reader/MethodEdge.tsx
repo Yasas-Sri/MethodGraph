@@ -51,6 +51,7 @@ export function MethodEdge(props: EdgeProps<MethodFlowEdge>) {
           stroke: selected ? "#0ea5e9" : dataFlow ? "#404040" : "#8a8a8a",
           strokeWidth: (dataFlow ? 1.75 : 1) + (selected ? 1 : 0),
           strokeDasharray: view.inferred ? "6 4" : undefined,
+          opacity: view.edges.every((e) => e.review_status === "rejected") ? 0.3 : undefined,
         }}
       />
       {(text || view.count > 1) && (

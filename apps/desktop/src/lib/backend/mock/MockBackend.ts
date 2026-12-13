@@ -33,7 +33,11 @@ function parentCycles(g: Graph): string[] {
   return g.nodes
     .filter((n) => {
       const seen = new Set<string>();
-      for (let cur: string | null | undefined = n.id; cur && parent.has(cur); cur = parent.get(cur)) {
+      for (
+        let cur: string | null | undefined = n.id;
+        cur && parent.has(cur);
+        cur = parent.get(cur)
+      ) {
         if (seen.has(cur)) return true;
         seen.add(cur);
       }
@@ -430,6 +434,10 @@ export class MockBackend implements Backend {
       fail("not_found", `no extraction run '${runId}' in project '${projectId}'`);
     if (p.graph) fail("has_graph", `project '${projectId}' already has a graph`);
     p.graph = structuredClone(hyreGraph) as unknown as Graph;
+    for (const x of [...p.graph.nodes, ...p.graph.edges]) {
+      x.review_status = "unreviewed"; // a fresh candidate, as the worker assembles it
+      x.extraction_run_id = runId;
+    }
     const added = [...p.graph.nodes.map((n) => n.id), ...p.graph.edges.map((e) => e.id)];
     return { kept: [], replaced: [], removed: [], added };
   }

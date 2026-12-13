@@ -349,9 +349,29 @@ test("extraction runs, can be cancelled and resumed from the cache, then opens t
   expect(within(summary).getByText("Demoted to inferred").nextSibling).toHaveTextContent("1");
   expect(within(summary).getByText("Nodes").nextSibling).toHaveTextContent("28");
 
-  fireEvent.click(within(summary).getByRole("button", { name: "Open graph" }));
+  fireEvent.click(within(summary).getByRole("button", { name: "Open in Review" }));
   expect(await screen.findByText("Hybrid first-stage retrieval")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Extraction" })).toBeNull();
+
+  // Review mode: the candidate is all unreviewed; the inferred ones have their own section.
+  expect(screen.getByRole("button", { name: "Review" })).toHaveAttribute("aria-pressed", "true");
+  const queue = screen.getByRole("region", { name: "Review queue" });
+  const inferred = within(queue).getByRole("region", { name: /^Inferred/ });
+  const first = within(inferred).getAllByRole("listitem")[0] as HTMLElement;
+  const name = first.querySelector("span")?.textContent ?? "";
+  fireEvent.click(within(first).getByRole("button", { name: "Reject" }));
+  await waitFor(() => expect(within(queue).queryByText(name)).toBeNull());
+
+  // Rejected items are hidden in Read mode; undo brings the item back to the queue.
+  fireEvent.click(screen.getByRole("button", { name: "Read" }));
+  expect(screen.queryByRole("region", { name: "Review queue" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("region", { name: "Review queue" })).getAllByText(name).length,
+    ).toBeGreaterThan(0),
+  );
 });
 
 test("extraction errors are shown", async () => {
