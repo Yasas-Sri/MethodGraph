@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useBackend } from "../../lib/backend/backendContext";
 import { type EditOp, invertEditOps } from "../../lib/backend/editOps";
 import { backendError } from "../../lib/backend/errors";
+import type { Issue } from "../../lib/backend/Backend";
 import type { Graph } from "../../lib/types/generated/graph";
 
 export const UNDO_DEPTH = 200;
@@ -38,6 +39,7 @@ export function useGraphEditor(
   const redoStack = useRef<Entry[]>([]);
   const queue = useRef(Promise.resolve());
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<Issue[]>([]);
 
   useEffect(() => {
     latest.current = graph;
@@ -65,6 +67,7 @@ export function useGraphEditor(
           latest.current = result.graph;
           onGraph(result.graph);
           setError(null);
+          setWarnings(result.warnings);
           if (kind === "undo") {
             undoStack.current.pop();
             redoStack.current.push(entry);
@@ -93,5 +96,5 @@ export function useGraphEditor(
   }, [run]);
 
   const edit = useCallback((ops: EditOp[]) => run("edit", ops), [run]);
-  return { edit, error };
+  return { edit, error, warnings };
 }

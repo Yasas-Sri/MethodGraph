@@ -15,20 +15,13 @@ export function Inspector({
   graph,
   selection,
   onEdit,
-  error,
 }: {
   graph: Graph;
   selection: Selection;
   onEdit?: (ops: EditOp[]) => void;
-  error?: string | null;
 }) {
   return (
     <EditContext.Provider value={onEdit ?? null}>
-      {error && (
-        <p role="alert" className="m-2 rounded bg-red-50 p-2 text-sm text-red-800">
-          {error}
-        </p>
-      )}
       <Selected graph={graph} selection={selection} />
     </EditContext.Provider>
   );
@@ -283,6 +276,7 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
   const select = useReaderStore((s) => s.select);
   const edit = useContext(EditContext);
   const patch = (p: Partial<Node>) => edit?.([{ op: "update_node", id: node.id, patch: p }]);
+  const editingGraph = useReaderStore((s) => s.editingGraph);
   const Icon = TYPE_ICON[node.type];
   const live = graph.edges.filter((e) => e.review_status !== "rejected");
   const incoming = live.filter((e) => e.target === node.id);
@@ -362,6 +356,27 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
           <ProvenanceChip item={node} />
           <Chip>{node.review_status}</Chip>
         </div>
+        {edit && editingGraph && (
+          // The keyboard way to re-parent (ui-spec §11); the canvas way is dragging onto a stage.
+          <label className="mt-2 flex items-center gap-2 text-xs text-neutral-600">
+            Stage
+            <select
+              aria-label="Stage"
+              value={node.parent_id ?? ""}
+              className="rounded bg-neutral-100 px-1 py-0.5"
+              onChange={(e) => patch({ parent_id: e.target.value || null })}
+            >
+              <option value="">(none)</option>
+              {graph.nodes
+                .filter((n) => n.type === "stage" && n.id !== node.id)
+                .map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
       </header>
 
       {edit ? (

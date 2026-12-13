@@ -16,7 +16,7 @@ export function MethodNode({ data, selected }: NodeProps<MethodFlowNode>) {
       className={`relative flex h-full w-full items-center gap-2 px-3 text-sm shadow-sm ${nodeChrome(node)} ${selected ? "ring-2 ring-sky-500 ring-offset-2" : ""}`}
       title={`${node.name} · ${node.type}${node.provenance === "inferred" ? " · inferred" : ""}`}
     >
-      <Handle type="target" position={Position.Left} className={HANDLE} isConnectable={false} />
+      <Handle type="target" position={Position.Left} className={HANDLE} />
       <Icon className="size-4 shrink-0" aria-label={node.type} />
       <span className="line-clamp-2 min-w-0 flex-1 leading-tight">{node.name}</span>
       <NodeBadges view={data.view} phase={false} />
@@ -24,7 +24,7 @@ export function MethodNode({ data, selected }: NodeProps<MethodFlowNode>) {
       <span className="absolute -top-2 left-3">
         <PhaseChip phase={node.phase} />
       </span>
-      <Handle type="source" position={Position.Right} className={HANDLE} isConnectable={false} />
+      <Handle type="source" position={Position.Right} className={HANDLE} />
     </div>
   );
 }

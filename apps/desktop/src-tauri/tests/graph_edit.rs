@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use methodgraph_lib::graph::edit::{EditError, EditOp, apply_ops};
+use methodgraph_lib::graph::edit::{EditError, EditOp, apply_and_validate, apply_ops};
 use methodgraph_lib::graph::revisions::{
     CURRENT_FILE, DOCUMENT_FILE, GraphStore, REVISIONS_DIR, StoreError,
 };
@@ -412,4 +412,22 @@ fn inverse_ops_from_the_ui_restore_the_graph() {
         &ops(json!([{"op": "delete_evidence", "id": "ev_nope"}])),
     );
     assert!(matches!(missing, Err(EditError::NotFound { .. })));
+}
+
+/// P4-02: dropping a stage into its own child is rejected with the V007 message.
+#[test]
+fn a_parent_cycle_is_rejected_with_v007() {
+    let g = fixture();
+    let err = apply_and_validate(
+        &g,
+        &ops(json!([{"op": "update_node", "id": "stage_eval", "patch": {"parent_id": "metric_recall"}}])),
+        None,
+    )
+    .unwrap_err();
+    assert!(matches!(&err, EditError::Invalid(issues) if issues.iter().all(|i| i.code == "V007")));
+    assert!(
+        err.to_string()
+            .starts_with("edit rejected: V007 parent cycle through"),
+        "{err}"
+    );
 }

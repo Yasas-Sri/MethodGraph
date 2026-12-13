@@ -16,6 +16,7 @@ import { useSettingsStore } from "../settings/settingsStore";
 import { ExtractionPanel } from "../extraction/ExtractionPanel";
 import { ParseStatus, ParseWarnings } from "./ParsePanel";
 import { useGraphEditor } from "../editing/useGraphEditor";
+import { ValidationBar } from "../editing/ValidationBar";
 import type { Graph } from "../../lib/types/generated/graph";
 
 const TABS = ["Graph", "Reproducibility", "Notation", "Outline"] as const;
@@ -59,6 +60,7 @@ export function Workspace({
 
   useEffect(() => {
     useReaderStore.getState().select(null); // a selection from another project means nothing here
+    useReaderStore.getState().setEditingGraph(false);
     let live = true;
     Promise.all([backend.openProject(projectId), backend.readPdfBytes(projectId)])
       .then(([p, bytes]) => {
@@ -168,10 +170,15 @@ export function Workspace({
                   />
                 ) : (
                   <>
-                    <GraphCanvas graph={project.graph} layout={layout} active={tab === "Graph"} />
+                    <GraphCanvas
+                      graph={project.graph}
+                      layout={layout}
+                      active={tab === "Graph"}
+                      onEdit={editor.edit}
+                    />
                     {project.graph.nodes.length === 0 && (
                       <p className="pointer-events-none absolute top-1/2 right-64 left-0 px-4 text-center text-sm text-neutral-500">
-                        The graph is empty. Adding nodes and edges comes with Review mode.
+                        The graph is empty. Turn on Edit graph, then double-click to add a node.
                       </p>
                     )}
                   </>
@@ -212,6 +219,7 @@ export function Workspace({
                   />
                 ))}
             </div>
+            <ValidationBar error={editor.error} warnings={editor.warnings} />
           </main>
           {/* ui-spec §2: PDF on top, inspector below. */}
           <div className="flex w-[min(42rem,45%)] shrink-0 flex-col border-l">
@@ -223,12 +231,7 @@ export function Workspace({
               aria-label="Inspector"
             >
               {project.graph && (
-                <Inspector
-                  graph={project.graph}
-                  selection={selection}
-                  onEdit={editor.edit}
-                  error={editor.error}
-                />
+                <Inspector graph={project.graph} selection={selection} onEdit={editor.edit} />
               )}
             </aside>
           </div>

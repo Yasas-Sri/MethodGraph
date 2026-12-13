@@ -7,3 +7,14 @@
     width 250ms ease,
     height 250ms ease;
 }
+
+/* Edit graph (ui-spec §7): handles to drag edges from; a dragged node follows the pointer. */
+.mg-editing .react-flow__handle.react-flow__handle {
+  width: 10px !important;
+  height: 10px !important;
+  background: #737373 !important;
+  border: 2px solid white !important;
+}
+.mg-canvas .react-flow__node.dragging {
+  transition: none;
+}

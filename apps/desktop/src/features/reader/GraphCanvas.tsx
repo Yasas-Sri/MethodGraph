@@ -10,7 +10,16 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Graph } from "../../lib/types/generated/graph";
+import type { EditOp } from "../../lib/backend/editOps";
+import type { EdgeType, Graph, NodeType } from "../../lib/types/generated/graph";
+import {
+  addEdgeOps,
+  addNodeOps,
+  type Box,
+  deleteOps,
+  dropParent,
+  reparentOps,
+} from "../editing/structural";
 import { workerLayout } from "./elkWorkerLayout";
 import {
   ancestorIds,
@@ -36,7 +45,41 @@ export interface GraphCanvasProps {
   layout?: LayoutFn;
   /** Keyboard shortcuts (ui-spec §9) only while the Graph tab is showing. */
   active?: boolean;
+  /** Offers "Edit graph" (structural editing, ui-spec §7) when given. */
+  onEdit?: (ops: EditOp[]) => void;
 }
+
+const NODE_TYPES: NodeType[] = [
+  "component",
+  "algorithm",
+  "model",
+  "dataset",
+  "preprocessing",
+  "augmentation",
+  "representation",
+  "training",
+  "objective",
+  "optimizer",
+  "evaluation",
+  "metric",
+  "baseline",
+  "output",
+  "stage",
+  "other",
+];
+
+const EDGE_TYPES: EdgeType[] = [
+  "data_flow",
+  "sequence",
+  "trained_with",
+  "configured_by",
+  "evaluated_by",
+  "compared_against",
+  "derived_from",
+  "related_to",
+];
+
+type Picker = { kind: "node" } | { kind: "edge"; source: string; target: string };
 
 const PHASES: [PhaseFilter, string][] = [
   ["all", "All"],
@@ -56,7 +99,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
   );
 }
 
-function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProps) {
+function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCanvasProps) {
   const [collapsed, setCollapsed] = useState(() => initialCollapsed(graph));
   const [hoveredEdge, setHoveredEdge] = useState<string | null>(null);
   const [laidOut, setLaidOut] = useState<({ view: GraphView } & Layout) | null>(null);
@@ -69,6 +112,11 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
   const [centerOn, setCenterOn] = useState<{ id: string; seq: number } | null>(null);
   const centered = useRef(0);
   const searchBox = useRef<HTMLInputElement>(null);
+  const editingGraph = useReaderStore((s) => s.editingGraph);
+  const setEditingGraph = useReaderStore((s) => s.setEditingGraph);
+  const editing = editingGraph && onEdit !== undefined;
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [drag, setDrag] = useState<{ id: string; position: { x: number; y: number } } | null>(null);
   const view = useMemo(
     () => buildView(graph, collapsed, { phase, showAuxiliary }),
     [graph, collapsed, phase, showAuxiliary],
@@ -91,7 +139,7 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
   }, [layout, view]);
 
   // Tiling window managers resize the window after first paint; keep the graph in view.
-  const { fitView } = useReactFlow();
+  const { fitView, screenToFlowPosition } = useReactFlow();
 
   // A phase change reshapes the graph: fit it once the new layout arrives.
   const fittedPhase = useRef(phase);
@@ -157,6 +205,15 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
         return;
       }
       if (typing(e.target)) return;
+      if (editing && (e.key === "Delete" || e.key === "Backspace")) {
+        const ops = deleteOps(graph, selection);
+        if (ops.length > 0) {
+          e.preventDefault();
+          onEdit?.(ops);
+          select(null);
+        }
+        return;
+      }
       const stage =
         selectedId && laidOut?.view.nodes.find((v) => v.node.id === selectedId && v.childCount > 0);
       const step = (dir: "out" | "in") => {
@@ -187,7 +244,44 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, selectedId, laidOut, select, fitView, toggle]);
+  }, [active, selectedId, laidOut, select, fitView, toggle, editing, graph, selection, onEdit]);
+
+  // Node boxes in absolute flow coordinates (layout boxes are parent-relative); expanded stages
+  // are the drop targets for re-parenting.
+  const dropTargets = useMemo(() => {
+    const absolute = new Map<string, Box>();
+    if (!laidOut) return { absolute, stages: [] };
+    const byId = new Map(laidOut.view.nodes.map((v) => [v.node.id, v]));
+    const place = (id: string): Box | undefined => {
+      const known = absolute.get(id);
+      const box = laidOut.boxes.get(id);
+      if (known || !box) return known;
+      const parentId = byId.get(id)?.parentId;
+      const parent = parentId ? place(parentId) : undefined;
+      const abs = { ...box, x: box.x + (parent?.x ?? 0), y: box.y + (parent?.y ?? 0) };
+      absolute.set(id, abs);
+      return abs;
+    };
+    const stages = laidOut.view.nodes.flatMap((v) => {
+      const box = v.node.type === "stage" && !v.collapsed ? place(v.node.id) : undefined;
+      return box ? [{ id: v.node.id, box }] : [];
+    });
+    for (const v of laidOut.view.nodes) place(v.node.id);
+    return { absolute, stages };
+  }, [laidOut]);
+
+  const onDrop = (clientX: number, clientY: number, id: string) => {
+    setDrag(null);
+    if (!onEdit) return;
+    const point = screenToFlowPosition({ x: clientX, y: clientY });
+    const own = dropTargets.absolute.get(id);
+    // Dropped where it already was: a nudge, not a move. (This also keeps a stage out of its own
+    // children, which lie inside it; the Stage picker in the inspector can still try, and the
+    // backend rejects the cycle with V007.)
+    if (own && dropParent([{ id: "", box: own }], point, id) !== null) return;
+    const ops = reparentOps(graph, id, dropParent(dropTargets.stages, point, id));
+    if (ops.length > 0) onEdit(ops);
+  };
 
   const nodes = useMemo((): (MethodFlowNode | StageFlowNode)[] => {
     if (!laidOut) return [];
@@ -202,13 +296,13 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
         const box = laidOut.boxes.get(v.node.id) ?? { x: 0, y: 0, width: 200, height: 64 };
         const base = {
           id: v.node.id,
-          position: { x: box.x, y: box.y },
+          position: drag?.id === v.node.id ? drag.position : { x: box.x, y: box.y },
           width: box.width,
           height: box.height,
           style: { width: box.width, height: box.height },
           ...(v.parentId ? { parentId: v.parentId } : {}),
-          draggable: false,
-          connectable: false,
+          draggable: editing,
+          connectable: editing,
           selected: selection?.kind === "node" && selection.id === v.node.id,
           className: dimReused && v.node.contribution === "reused" ? "opacity-35" : "",
         };
@@ -216,7 +310,7 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
           ? { ...base, type: "stage" as const, data: { view: v, onToggle: toggle } }
           : { ...base, type: "method" as const, data: { view: v } };
       });
-  }, [laidOut, toggle, selection, dimReused]);
+  }, [laidOut, toggle, selection, dimReused, editing, drag]);
 
   const edges = useMemo(
     (): MethodFlowEdge[] =>
@@ -327,6 +421,19 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
           />
           Minimap
         </label>
+        {onEdit && (
+          <label className="flex items-center gap-1 rounded border bg-white px-2 py-1">
+            <input
+              type="checkbox"
+              checked={editingGraph}
+              onChange={(e) => {
+                setEditingGraph(e.target.checked);
+                setPicker(null);
+              }}
+            />
+            Edit graph
+          </label>
+        )}
       </div>
       <div className="min-h-0 flex-1">
         <ReactFlow
@@ -341,12 +448,28 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
           onPaneClick={() => select(null)}
           onEdgeMouseEnter={(_, e) => setHoveredEdge(e.id)}
           onEdgeMouseLeave={() => setHoveredEdge(null)}
-          nodesConnectable={false}
+          nodesConnectable={editing}
+          onConnect={(c) => {
+            if (c.source !== c.target)
+              setPicker({ kind: "edge", source: c.source, target: c.target });
+          }}
+          onNodeDrag={(_, n) => setDrag({ id: n.id, position: n.position })}
+          onNodeDragStop={(e, n) => {
+            const p = "changedTouches" in e ? e.changedTouches[0] : e;
+            if (p) onDrop(p.clientX, p.clientY, n.id);
+          }}
+          zoomOnDoubleClick={!editing}
+          deleteKeyCode={null}
+          onDoubleClick={(e) => {
+            const target = e.target instanceof Element ? e.target : null;
+            if (editing && target?.classList.contains("react-flow__pane"))
+              setPicker({ kind: "node" });
+          }}
           minZoom={0.2}
           forceColorMode="light"
           fitView
           fitViewOptions={{ padding: 0.1 }}
-          className="mg-canvas"
+          className={editing ? "mg-canvas mg-editing" : "mg-canvas"}
         >
           <Background />
           <Controls showInteractive={false} />
@@ -354,8 +477,90 @@ function Canvas({ graph, layout = workerLayout, active = true }: GraphCanvasProp
           <Panel position="top-right">
             <Legend />
           </Panel>
+          {editing && picker && (
+            <Panel position="top-center">
+              <TypePicker
+                key={picker.kind === "edge" ? `${picker.source}>${picker.target}` : "node"}
+                title={
+                  picker.kind === "node"
+                    ? "Add node"
+                    : `Add edge: ${nodeLabel(graph, picker.source)} → ${nodeLabel(graph, picker.target)}`
+                }
+                options={picker.kind === "node" ? NODE_TYPES : EDGE_TYPES}
+                onCancel={() => setPicker(null)}
+                onPick={(type) => {
+                  setPicker(null);
+                  if (picker.kind === "node") {
+                    const added = addNodeOps(graph, type as NodeType);
+                    onEdit?.(added.ops);
+                    select({ kind: "node", id: added.id });
+                  } else {
+                    const added = addEdgeOps(graph, picker.source, picker.target, type as EdgeType);
+                    onEdit?.(added.ops);
+                    select({ kind: "edge", ids: [added.id] });
+                  }
+                }}
+              />
+            </Panel>
+          )}
         </ReactFlow>
       </div>
     </div>
+  );
+}
+
+function nodeLabel(graph: Graph, id: string): string {
+  return graph.nodes.find((n) => n.id === id)?.name ?? id;
+}
+
+/** The type picker for a new node or edge (ui-spec §7). Escape cancels. */
+function TypePicker({
+  title,
+  options,
+  onPick,
+  onCancel,
+}: {
+  title: string;
+  options: string[];
+  onPick: (type: string) => void;
+  onCancel: () => void;
+}) {
+  const [type, setType] = useState(options[0] ?? "");
+  return (
+    <form
+      aria-label={title}
+      className="flex items-center gap-2 rounded border bg-white p-2 text-sm shadow"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onPick(type);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <span className="font-medium">{title}</span>
+      <select
+        aria-label="Type"
+        autoFocus
+        value={type}
+        className="rounded border px-1 py-0.5"
+        onChange={(e) => setType(e.target.value)}
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o.replaceAll("_", " ")}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="rounded bg-neutral-800 px-2 py-0.5 text-white">
+        Add
+      </button>
+      <button type="button" className="rounded border px-2 py-0.5" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
   );
 }

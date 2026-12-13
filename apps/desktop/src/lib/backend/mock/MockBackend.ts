@@ -12,6 +12,7 @@ import type { Graph } from "../../types/generated/graph";
 import type {
   ApplyResult,
   Backend,
+  Issue,
   ExtractionStarted,
   JobEvent,
   JobId,
@@ -25,6 +26,34 @@ import type {
 } from "../Backend";
 import { isRemote } from "../../../features/settings/remote";
 import { applyEditOps, type EditOp } from "../editOps";
+
+/** Nodes whose parent chain loops back (V007), as Rust reports them. */
+function parentCycles(g: Graph): string[] {
+  const parent = new Map(g.nodes.map((n) => [n.id, n.parent_id]));
+  return g.nodes
+    .filter((n) => {
+      const seen = new Set<string>();
+      for (let cur: string | null | undefined = n.id; cur && parent.has(cur); cur = parent.get(cur)) {
+        if (seen.has(cur)) return true;
+        seen.add(cur);
+      }
+      return false;
+    })
+    .map((n) => n.id);
+}
+
+/** W001: a node with no edges and no children. */
+function isolated(g: Graph): Issue[] {
+  const linked = new Set(g.edges.flatMap((e) => [e.source, e.target]));
+  for (const n of g.nodes) if (n.parent_id) linked.add(n.parent_id);
+  return g.nodes
+    .filter((n) => !linked.has(n.id))
+    .map((n) => ({
+      code: "W001",
+      message: `node '${n.id}' is isolated (no edges, no children)`,
+      item_id: n.id,
+    }));
+}
 
 export const HYRE_PROJECT_ID = "hyre_sample";
 export const KESTREL_PROJECT_ID = "kestrel_sample";
@@ -211,8 +240,17 @@ export class MockBackend implements Backend {
   async applyEdits(projectId: string, ops: EditOp[]): Promise<ApplyResult> {
     const p = this.project(projectId);
     if (!p.graph) fail("no_graph", `project '${projectId}' has no graph yet`);
-    p.graph = applyEditOps(p.graph, ops);
-    return { graph: structuredClone(p.graph), warnings: [] };
+    const next = applyEditOps(p.graph, ops);
+    // Rust validates every batch; the mock checks the rules the canvas can break.
+    const cycles = parentCycles(next).filter((id) => !parentCycles(p.graph as Graph).includes(id));
+    if (cycles.length > 0) {
+      fail(
+        "invalid_edit",
+        `edit rejected: ${cycles.map((id) => `V007 parent cycle through '${id}'`).join("; ")}`,
+      );
+    }
+    p.graph = next;
+    return { graph: structuredClone(p.graph), warnings: isolated(next) };
   }
 
   async closeProject(): Promise<void> {}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test, vi } from "vitest";
 import hyreDocument from "../../../fixtures/papers/hyre-sample/normalized-document.json";
 import hyreGraph from "../../../fixtures/expected-graphs/hyre-sample.graph.json";
@@ -126,12 +126,61 @@ test("an edit the backend rejects is reported and not added to the undo stack", 
   const name = await within(inspector).findByRole("textbox", { name: "Name" });
   fireEvent.change(name, { target: { value: "Chunking" } });
   fireEvent.keyDown(name, { key: "Enter" });
-  expect(await within(inspector).findByRole("alert")).toHaveTextContent("V001 duplicate id");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Not applied: V001 duplicate id");
   // The typed text stays so it can be corrected; nothing was applied, so there's nothing to undo.
   expect(within(inspector).getByRole("textbox", { name: "Name" })).toHaveValue("Chunking");
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
   await new Promise((r) => setTimeout(r, 20));
   expect(backend.applyEdits).toHaveBeenCalledTimes(1);
+});
+
+test("Edit graph: add a stage, nest it, and a parent cycle is rejected with V007", async () => {
+  const backend = await openHyre();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Edit graph" }));
+  fireEvent.doubleClick(document.querySelector(".react-flow__pane") as HTMLElement);
+  const form = await screen.findByRole("form", { name: "Add node" });
+  fireEvent.change(within(form).getByRole("combobox", { name: "Type" }), {
+    target: { value: "stage" },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Add" }));
+
+  // The new stage is selected; it is isolated, so the bar shows the warning.
+  const inspector = screen.getByRole("complementary", { name: "Inspector" });
+  await waitFor(() =>
+    expect(within(inspector).getByRole("textbox", { name: "Name" })).toHaveValue("New stage"),
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("1 warning");
+  expect(screen.getByRole("status")).toHaveTextContent("W001 node 'stage_new' is isolated");
+
+  // Put the new stage inside Evaluation (keyboard alternative to dragging) ...
+  fireEvent.change(within(inspector).getByRole("combobox", { name: "Stage" }), {
+    target: { value: "stage_eval" },
+  });
+  await waitFor(async () =>
+    expect(
+      (await backend.openProject(HYRE_PROJECT_ID)).graph?.nodes.find((n) => n.id === "stage_new")
+        ?.parent_id,
+    ).toBe("stage_eval"),
+  );
+  // ... then Evaluation inside the new stage: a cycle.
+  act(() => useReaderStore.getState().select({ kind: "node", id: "stage_eval" }));
+  fireEvent.change(await within(inspector).findByRole("combobox", { name: "Stage" }), {
+    target: { value: "stage_new" },
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Not applied: edit rejected: V007 parent cycle through 'stage_eval'",
+  );
+  const graph = (await backend.openProject(HYRE_PROJECT_ID)).graph;
+  expect(graph?.nodes.find((n) => n.id === "stage_eval")?.parent_id).toBeNull();
+
+  // Structural edits undo like any other: twice back to no new stage.
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  await waitFor(async () =>
+    expect(
+      (await backend.openProject(HYRE_PROJECT_ID)).graph?.nodes.some((n) => n.id === "stage_new"),
+    ).toBe(false),
+  );
 });
 
 test("Reproducibility, Notation and Outline tabs", async () => {

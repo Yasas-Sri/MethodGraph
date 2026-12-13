@@ -19,7 +19,7 @@ export function StageNode({ data, selected }: NodeProps<StageFlowNode>) {
     <div
       className={`flex h-full w-full flex-col ${nodeChrome(node)} ${view.collapsed ? "shadow" : "!bg-neutral-50/60"} ${selected ? "ring-2 ring-sky-500 ring-offset-2" : ""}`}
     >
-      <Handle type="target" position={Position.Left} className={HANDLE} isConnectable={false} />
+      <Handle type="target" position={Position.Left} className={HANDLE} />
       <div className="flex items-center gap-2 rounded-t-[inherit] border-b border-neutral-300 bg-neutral-100 px-2 py-1.5 text-sm font-semibold">
         <button
           type="button"
@@ -39,7 +39,7 @@ export function StageNode({ data, selected }: NodeProps<StageFlowNode>) {
           {view.childCount} {view.childCount === 1 ? "item" : "items"}
         </div>
       )}
-      <Handle type="source" position={Position.Right} className={HANDLE} isConnectable={false} />
+      <Handle type="source" position={Position.Right} className={HANDLE} />
     </div>
   );
 }

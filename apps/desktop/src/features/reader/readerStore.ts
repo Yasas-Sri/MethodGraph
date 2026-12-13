@@ -15,6 +15,9 @@ interface ReaderState {
   located: Located | null;
   /** Outline click: scroll the PDF to a page and y (points from the top). `seq` re-triggers. */
   pdfJump: { page: number; y: number; seq: number } | null;
+  /** "Edit graph" (ui-spec §4/§7): structural editing on the canvas and in the inspector. */
+  editingGraph: boolean;
+  setEditingGraph: (on: boolean) => void;
   select: (selection: Selection) => void;
   focusEvidence: (id: string) => void;
   setLocated: (located: Located) => void;
@@ -26,6 +29,8 @@ export const useReaderStore = create<ReaderState>((set) => ({
   focusedEvidenceId: null,
   focusSeq: 0,
   located: null,
+  editingGraph: false,
+  setEditingGraph: (editingGraph) => set({ editingGraph }),
   select: (selection) => set({ selection }),
   focusEvidence: (id) =>
     set((s) => ({ focusedEvidenceId: id, focusSeq: s.focusSeq + 1, located: null })),
