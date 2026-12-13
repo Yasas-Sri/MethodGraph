@@ -14,8 +14,11 @@ use crate::document::Document;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EditOp {
+    /// `at`: position in the node list (the UI's undo of a delete puts the node back in place).
     AddNode {
         node: Box<Node>,
+        #[serde(default)]
+        at: Option<usize>,
     },
     /// `patch` holds any node fields except `id`.
     UpdateNode {
@@ -28,6 +31,8 @@ pub enum EditOp {
     },
     AddEdge {
         edge: Box<Edge>,
+        #[serde(default)]
+        at: Option<usize>,
     },
     UpdateEdge {
         id: String,
@@ -43,6 +48,10 @@ pub enum EditOp {
     AttachEvidence {
         target_id: String,
         evidence: Box<Evidence>,
+    },
+    /// Removes an evidence item (the UI's undo of `attach_evidence`).
+    DeleteEvidence {
+        id: String,
     },
     SetLayout {
         positions: BTreeMap<String, Position>,
@@ -68,11 +77,12 @@ pub fn apply_ops(graph: &Graph, ops: &[EditOp]) -> Result<Graph, EditError> {
     let mut g = graph.clone();
     for op in ops {
         match op {
-            EditOp::AddNode { node } => {
+            EditOp::AddNode { node, at } => {
                 let mut n = (**node).clone();
                 n.provenance = Provenance::UserAdded;
                 n.extraction_run_id = None;
-                g.nodes.push(n);
+                g.nodes
+                    .insert(at.unwrap_or(usize::MAX).min(g.nodes.len()), n);
             }
             EditOp::UpdateNode { id, patch } => {
                 let n = g
@@ -89,11 +99,12 @@ pub fn apply_ops(graph: &Graph, ops: &[EditOp]) -> Result<Graph, EditError> {
                 g.nodes.retain(|n| &n.id != id);
                 g.edges.retain(|e| &e.source != id && &e.target != id);
             }
-            EditOp::AddEdge { edge } => {
+            EditOp::AddEdge { edge, at } => {
                 let mut e = (**edge).clone();
                 e.provenance = Provenance::UserAdded;
                 e.extraction_run_id = None;
-                g.edges.push(e);
+                g.edges
+                    .insert(at.unwrap_or(usize::MAX).min(g.edges.len()), e);
             }
             EditOp::UpdateEdge { id, patch } => {
                 let e = g
@@ -129,6 +140,12 @@ pub fn apply_ops(graph: &Graph, ops: &[EditOp]) -> Result<Graph, EditError> {
                     return Err(not_found("item", target_id));
                 }
                 g.evidence.push((**evidence).clone());
+            }
+            EditOp::DeleteEvidence { id } => {
+                if !g.evidence.iter().any(|e| &e.id == id) {
+                    return Err(not_found("evidence", id));
+                }
+                g.evidence.retain(|e| &e.id != id);
             }
             EditOp::SetLayout {
                 positions,

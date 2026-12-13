@@ -351,3 +351,65 @@ fn failed_write_leaves_previous_current_json_intact() {
     let reopened = GraphStore::open(tmp.path()).unwrap().unwrap();
     assert_eq!(reopened.graph(), &in_memory);
 }
+
+/// P4-01: the UI's undo sends inverse ops (`invertEditOps` in editOps.ts) in exactly this shape;
+/// applied after the forward ops they must give back the original graph, list order included.
+#[test]
+fn inverse_ops_from_the_ui_restore_the_graph() {
+    let g = fixture();
+    let at = g
+        .nodes
+        .iter()
+        .position(|n| n.id == "algo_score_fusion")
+        .unwrap();
+    let fused = serde_json::to_value(node(&g, "algo_score_fusion")).unwrap();
+    let restore = |kind: &str, item: &Value| {
+        json!({"op": format!("update_{kind}"), "id": item["id"], "patch": {
+            "provenance": item["provenance"],
+            "extraction_run_id": item["extraction_run_id"],
+            "review_status": item["review_status"],
+        }})
+    };
+    let mut undo = vec![
+        json!({"op": "update_node", "id": "comp_bm25", "patch": {
+            "user_note": null, "review_status": node(&g, "comp_bm25").review_status,
+        }}),
+        json!({"op": "update_node", "id": "comp_bm25", "patch": {
+            "evidence_ids": node(&g, "comp_bm25").evidence_ids,
+            "review_status": node(&g, "comp_bm25").review_status,
+        }}),
+        json!({"op": "delete_evidence", "id": "ev_new"}),
+        json!({"op": "add_node", "node": fused, "at": at}),
+        restore("node", &fused),
+    ];
+    for (i, e) in g.edges.iter().enumerate() {
+        if e.source == "algo_score_fusion" || e.target == "algo_score_fusion" {
+            let e = serde_json::to_value(e).unwrap();
+            undo.push(json!({"op": "add_edge", "edge": e, "at": i}));
+            undo.push(restore("edge", &e));
+        }
+    }
+    let mut evidence = serde_json::to_value(&g.evidence[0]).unwrap();
+    evidence["id"] = json!("ev_new");
+    let forward = ops(json!([
+        {"op": "delete_node", "id": "algo_score_fusion"},
+        {"op": "attach_evidence", "target_id": "comp_bm25", "evidence": evidence},
+        {"op": "update_node", "id": "comp_bm25", "patch": {"user_note": "checked"}},
+    ]));
+    let edited = apply_ops(&g, &forward).unwrap();
+    assert_ne!(
+        serde_json::to_value(&edited).unwrap(),
+        serde_json::to_value(&g).unwrap()
+    );
+    // `undo` is already in reverse order: note, evidence, then the node and its edges.
+    let back = apply_ops(&edited, &ops(Value::Array(undo))).unwrap();
+    assert_eq!(
+        serde_json::to_value(&back).unwrap(),
+        serde_json::to_value(&g).unwrap()
+    );
+    let missing = apply_ops(
+        &g,
+        &ops(json!([{"op": "delete_evidence", "id": "ev_nope"}])),
+    );
+    assert!(matches!(missing, Err(EditError::NotFound { .. })));
+}
