@@ -10,6 +10,8 @@ import type {
   JobId,
   Parser,
   MergeReport,
+  ExtractionStarted,
+  RunInfo,
   OpenProject,
   ProjectSummary,
   Settings,
@@ -95,8 +97,8 @@ export class TauriBackend implements Backend {
     return call<JobId>("start_parse", { projectId, parser: parser ?? null });
   }
 
-  async startExtraction(): Promise<JobId> {
-    return notYet("Extraction");
+  async startExtraction(projectId: string): Promise<ExtractionStarted> {
+    return call<ExtractionStarted>("start_extraction", { projectId });
   }
 
   async testConnection(): Promise<JobId> {
@@ -121,8 +123,12 @@ export class TauriBackend implements Backend {
     };
   }
 
-  async promoteCandidate(): Promise<MergeReport> {
-    return notYet("Promoting candidates");
+  async promoteCandidate(projectId: string, runId: string): Promise<MergeReport> {
+    return call<MergeReport>("promote_candidate", { projectId, runId });
+  }
+
+  async getRun(projectId: string, runId: string): Promise<RunInfo> {
+    return call<RunInfo>("get_run", { projectId, runId });
   }
 
   async exportGraph(): Promise<string> {

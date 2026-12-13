@@ -12,12 +12,14 @@ import type { Graph } from "../../types/generated/graph";
 import type {
   ApplyResult,
   Backend,
+  ExtractionStarted,
   JobEvent,
   JobId,
   MergeReport,
   OpenProject,
   Parser,
   ProjectSummary,
+  RunInfo,
   Settings,
   Unsubscribe,
 } from "../Backend";
@@ -75,10 +77,6 @@ function dataUrlToBytes(dataUrl: string): Uint8Array {
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
 
-function unsupported(what: string): never {
-  throw new Error(`MockBackend does not support ${what}`);
-}
-
 /** Same shape as the Tauri backend's errors, so the UI handles both alike. */
 function fail(code: string, message: string): never {
   throw Object.assign(new Error(message), { code });
@@ -110,7 +108,21 @@ interface MockProject {
   document: Document | null;
   graph: Graph | null;
   lastOpened: string | null;
+  /** Model answers already in this project's cache (a resumed run gets them as cache hits). */
+  cached: number;
+  runs: Map<string, RunInfo>;
 }
+
+/** The real pipeline's progress stages for HyRe: 5 node batches, stages, edges = 7 calls. */
+const EXTRACTION_STEPS: { stage: string; current: number; total: number | null; call: boolean }[] =
+  [
+    { stage: "select_passages", current: 0, total: null, call: false },
+    ...[0, 1, 2, 3, 4].map((i) => ({ stage: "extract_nodes", current: i, total: 5, call: true })),
+    { stage: "group_stages", current: 0, total: 1, call: true },
+    { stage: "extract_edges", current: 0, total: 1, call: true },
+    { stage: "assemble", current: 0, total: 1, call: false },
+  ];
+const EXTRACTION_CALLS = EXTRACTION_STEPS.filter((s) => s.call).length;
 
 export class MockBackend implements Backend {
   private projects = new Map<string, MockProject>(
@@ -123,6 +135,8 @@ export class MockBackend implements Backend {
         document: structuredClone(f.document),
         graph: structuredClone(f.graph),
         lastOpened: null,
+        cached: 0,
+        runs: new Map(),
       },
     ]),
   );
@@ -130,8 +144,11 @@ export class MockBackend implements Backend {
   private nextId = 1;
   private listeners = new Set<(e: JobEvent) => void>();
   private parses = new Map<string, { job: JobId; timers: ReturnType<typeof setTimeout>[] }>();
+  private extractions = new Map<JobId, ReturnType<typeof setTimeout>[]>();
   /** Milliseconds between simulated parse events; tests set 0. */
   parseDelayMs = 400;
+  /** Tests: stop the next extraction after this many steps (it then waits to be cancelled). */
+  pauseNextExtractionAfter: number | null = null;
   /** Make the next parse fail with this error (tests). */
   failNextParse: { code: string; message: string } | null = null;
 
@@ -175,6 +192,8 @@ export class MockBackend implements Backend {
       document: null,
       graph: null,
       lastOpened: null,
+      cached: 0,
+      runs: new Map(),
     });
     return this.summary(id);
   }
@@ -268,11 +287,83 @@ export class MockBackend implements Backend {
     return job;
   }
 
-  async startExtraction(): Promise<JobId> {
-    return unsupported("extraction");
+  /** Simulates the worker's extraction steps; the result promotes to the HyRe fixture graph.
+   * Answers already cached (from a cancelled run) count as cache hits, as in the real app. */
+  async startExtraction(projectId: string): Promise<ExtractionStarted> {
+    const p = this.project(projectId);
+    if (!p.document) fail("no_document", `project '${projectId}' has no parsed document yet`);
+    if (p.graph) fail("has_graph", `project '${projectId}' already has a graph`);
+    if (isRemote(this.settings.provider.base_url) && !this.settings.remote_warning_acknowledged)
+      fail("remote_not_confirmed", "Confirm the remote endpoint in Settings first.");
+    const jobId = `job_m${nextJob++}`;
+    const runId = `run-${String(p.runs.size + 1).padStart(3, "0")}`;
+    const hits = Math.min(p.cached, EXTRACTION_CALLS);
+    p.runs.set(runId, { status: "running", calls: 0, cache_hits: 0 });
+    let done = 0;
+    const pause = this.pauseNextExtractionAfter;
+    this.pauseNextExtractionAfter = null;
+    const steps = pause === null ? EXTRACTION_STEPS : EXTRACTION_STEPS.slice(0, pause);
+    const timers = steps.map((step, i) =>
+      setTimeout(() => {
+        this.emit({
+          kind: "progress",
+          id: jobId,
+          stage: step.stage,
+          current: step.current,
+          total: step.total,
+          message: step.stage,
+        });
+        // As in the worker, progress `current` counts finished calls: the one announced here
+        // is still running, the ones before it are in the cache.
+        p.cached = Math.max(p.cached, done);
+        if (step.call) done += 1;
+      }, this.parseDelayMs * i),
+    );
+    if (pause === null)
+      timers.push(
+        setTimeout(() => {
+          this.extractions.delete(jobId);
+          p.cached = EXTRACTION_CALLS;
+          p.runs.set(runId, {
+            status: "completed",
+            calls: EXTRACTION_CALLS,
+            cache_hits: hits,
+            repairs: 0,
+            failed_batches: [],
+            quotes: { exact: 24, fuzzy: 0, failed: 2 },
+            demoted_to_inferred: ["model_reader"],
+            dropped: [{ kind: "attribute", node: "model_reader", key: "size" }],
+          });
+          this.emit({
+            kind: "result",
+            id: jobId,
+            result: {
+              output_path: `${p.path}/extraction/${runId}/graph.candidate.json`,
+              calls: EXTRACTION_CALLS,
+              cache_hits: hits,
+              failed_quotes: 2,
+            },
+          });
+        }, this.parseDelayMs * EXTRACTION_STEPS.length),
+      );
+    this.extractions.set(jobId, timers);
+    return { jobId, runId };
   }
 
   async cancelJob(jobId: JobId): Promise<void> {
+    const extraction = this.extractions.get(jobId);
+    if (extraction) {
+      extraction.forEach(clearTimeout);
+      this.extractions.delete(jobId);
+      this.emit({
+        kind: "error",
+        id: jobId,
+        code: "cancelled",
+        message: "Cancelled.",
+        retryable: true,
+      });
+      return;
+    }
     const entry = [...this.parses].find(([, r]) => r.job === jobId);
     if (!entry) return;
     entry[1].timers.forEach(clearTimeout);
@@ -295,8 +386,20 @@ export class MockBackend implements Backend {
     this.listeners.forEach((cb) => cb(e));
   }
 
-  async promoteCandidate(): Promise<MergeReport> {
-    return unsupported("promoting candidates");
+  async promoteCandidate(projectId: string, runId: string): Promise<MergeReport> {
+    const p = this.project(projectId);
+    if (p.runs.get(runId)?.status !== "completed")
+      fail("not_found", `no extraction run '${runId}' in project '${projectId}'`);
+    if (p.graph) fail("has_graph", `project '${projectId}' already has a graph`);
+    p.graph = structuredClone(hyreGraph) as unknown as Graph;
+    const added = [...p.graph.nodes.map((n) => n.id), ...p.graph.edges.map((e) => e.id)];
+    return { kept: [], replaced: [], removed: [], added };
+  }
+
+  async getRun(projectId: string, runId: string): Promise<RunInfo> {
+    const run = this.project(projectId).runs.get(runId);
+    if (!run) fail("not_found", `no extraction run '${runId}' in project '${projectId}'`);
+    return structuredClone(run);
   }
 
   async exportGraph(projectId: string, format: "json" | "mermaid" | "dot"): Promise<string> {

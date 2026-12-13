@@ -184,3 +184,51 @@ test("parsing can be cancelled and tried again", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("navigation", { name: "Outline" })).toBeInTheDocument();
 });
+
+test("extraction runs, can be cancelled and resumed from the cache, then opens the graph", async () => {
+  const backend = new MockBackend();
+  backend.parseDelayMs = 0;
+  await importPdf(backend);
+  await screen.findByRole("navigation", { name: "Outline" });
+  fireEvent.click(screen.getByRole("tab", { name: "Graph" }));
+
+  // Stop while the third node batch runs (two are done and cached), then cancel.
+  backend.pauseNextExtractionAfter = 4;
+  fireEvent.click(screen.getByRole("button", { name: "Run extraction" }));
+  const panel = await screen.findByRole("region", { name: "Extraction" });
+  await within(panel).findByText("2 / 5");
+  expect(within(panel).getByRole("listitem", { name: /Select passages/ })).toHaveTextContent(
+    "done",
+  );
+  fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+  expect(await within(panel).findByRole("alert")).toHaveTextContent("Extraction was cancelled.");
+
+  fireEvent.click(within(panel).getByRole("button", { name: "Resume" }));
+  const summary = await within(panel).findByRole("region", { name: "Extraction summary" });
+  expect(within(summary).getByText("Cache hits").nextSibling).toHaveTextContent("2");
+  expect(within(summary).getByText("Model calls").nextSibling).toHaveTextContent("7");
+  expect(within(summary).getByText("Quotes").nextSibling).toHaveTextContent(
+    "24 exact · 0 fuzzy · 2 failed",
+  );
+  expect(within(summary).getByText("Demoted to inferred").nextSibling).toHaveTextContent("1");
+  expect(within(summary).getByText("Nodes").nextSibling).toHaveTextContent("28");
+
+  fireEvent.click(within(summary).getByRole("button", { name: "Open graph" }));
+  expect(await screen.findByText("Hybrid first-stage retrieval")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Extraction" })).toBeNull();
+});
+
+test("extraction errors are shown", async () => {
+  const backend = new MockBackend();
+  backend.parseDelayMs = 0;
+  await backend.saveSettings({
+    ...(await backend.getSettings()),
+    provider: { ...(await backend.getSettings()).provider, base_url: "https://api.example.com/v1" },
+    remote_warning_acknowledged: false,
+  });
+  await importPdf(backend);
+  await screen.findByRole("navigation", { name: "Outline" });
+  fireEvent.click(screen.getByRole("tab", { name: "Graph" }));
+  fireEvent.click(screen.getByRole("button", { name: "Run extraction" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Confirm the remote endpoint/);
+});

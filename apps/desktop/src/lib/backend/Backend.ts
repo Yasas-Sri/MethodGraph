@@ -48,6 +48,24 @@ export interface ExtractionOptions {
   stages?: string[];
 }
 
+/** A started extraction: follow `jobId`; promote `runId` once it succeeds. */
+export interface ExtractionStarted {
+  jobId: JobId;
+  runId: string;
+}
+
+/** The parts of a run's `run.json` the extraction summary shows (extraction-pipeline.md). */
+export interface RunInfo {
+  status: "running" | "completed" | "cancelled" | "failed";
+  calls: number;
+  cache_hits: number;
+  repairs?: number;
+  failed_batches?: unknown[];
+  quotes?: { exact: number; fuzzy: number; failed: number };
+  demoted_to_inferred?: string[];
+  dropped?: unknown[];
+}
+
 /** Progress, result and error events of a job; the job id is the worker request id. */
 export type JobEvent = Exclude<WorkerMessage, { kind: "request" }>;
 
@@ -91,10 +109,12 @@ export interface Backend {
   /** Write the pending revision and release the project's graph (leaving the workspace). */
   closeProject(projectId: string): Promise<void>;
   startParse(projectId: string, parser?: Parser): Promise<JobId>;
-  startExtraction(projectId: string, opts: ExtractionOptions): Promise<JobId>;
+  /** First extraction of a project with a document and no graph (re-extraction is P4-05). */
+  startExtraction(projectId: string, opts: ExtractionOptions): Promise<ExtractionStarted>;
   cancelJob(jobId: JobId): Promise<void>;
   onJobEvent(cb: (e: JobEvent) => void): Unsubscribe;
   promoteCandidate(projectId: string, runId: string): Promise<MergeReport>;
+  getRun(projectId: string, runId: string): Promise<RunInfo>;
   exportGraph(projectId: string, format: "json" | "mermaid" | "dot"): Promise<string /* path */>;
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;

@@ -65,8 +65,25 @@ test("startParse calls start_parse, with the setting's parser unless one is give
   ]);
 });
 
+test("extraction commands pass the project and run ids", async () => {
+  const calls: [string, unknown][] = [];
+  mockIPC((cmd, args) => {
+    calls.push([cmd, args]);
+    return cmd === "start_extraction" ? { jobId: "job_2", runId: "run-001" } : {};
+  });
+  const b = new TauriBackend();
+  expect(await b.startExtraction("p_1")).toEqual({ jobId: "job_2", runId: "run-001" });
+  await b.promoteCandidate("p_1", "run-001");
+  await b.getRun("p_1", "run-001");
+  expect(calls).toEqual([
+    ["start_extraction", { projectId: "p_1" }],
+    ["promote_candidate", { projectId: "p_1", runId: "run-001" }],
+    ["get_run", { projectId: "p_1", runId: "run-001" }],
+  ]);
+});
+
 test("methods from later tasks fail clearly", async () => {
-  await expect(new TauriBackend().startExtraction()).rejects.toMatchObject({
+  await expect(new TauriBackend().exportGraph()).rejects.toMatchObject({
     code: "not_implemented",
   });
 });

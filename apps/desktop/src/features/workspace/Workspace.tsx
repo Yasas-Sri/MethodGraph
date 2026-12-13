@@ -13,6 +13,7 @@ import { backendError } from "../../lib/backend/errors";
 import { useJob } from "../jobs/useJob";
 import { RemoteBadge } from "../settings/RemoteBadge";
 import { useSettingsStore } from "../settings/settingsStore";
+import { ExtractionPanel } from "../extraction/ExtractionPanel";
 import { ParseStatus, ParseWarnings } from "./ParsePanel";
 
 const TABS = ["Graph", "Reproducibility", "Notation", "Outline"] as const;
@@ -38,6 +39,7 @@ export function Workspace({
   const [parseJob, setParseJob] = useState<{ id: JobId; parser: Parser } | null>(null);
   const job = useJob(parseJob?.id ?? null);
   const autoParsed = useRef(false);
+  const [extracting, setExtracting] = useState(false);
 
   const parse = useCallback(
     async (parser?: Parser) => {
@@ -146,8 +148,20 @@ export function Workspace({
             <div role="tabpanel" aria-label={tab} className="min-h-0 flex-1 overflow-auto">
               {/* The canvas stays mounted so expand state and viewport survive tab switches. */}
               <div className={tab === "Graph" ? "relative h-full" : "hidden"}>
-                {project.graph === null ? (
-                  <EmptyGraph onBuild={() => void buildManually()} />
+                {project.graph === null && extracting ? (
+                  <ExtractionPanel
+                    projectId={projectId}
+                    onOpen={(p) => {
+                      setProject(p);
+                      setExtracting(false);
+                    }}
+                  />
+                ) : project.graph === null ? (
+                  <EmptyGraph
+                    canExtract={project.document !== null}
+                    onExtract={() => setExtracting(true)}
+                    onBuild={() => void buildManually()}
+                  />
                 ) : (
                   <>
                     <GraphCanvas graph={project.graph} layout={layout} active={tab === "Graph"} />
@@ -213,7 +227,15 @@ export function Workspace({
   );
 }
 
-function EmptyGraph({ onBuild }: { onBuild: () => void }) {
+function EmptyGraph({
+  canExtract,
+  onExtract,
+  onBuild,
+}: {
+  canExtract: boolean;
+  onExtract: () => void;
+  onBuild: () => void;
+}) {
   return (
     <section
       aria-label="No graph yet"
@@ -227,9 +249,10 @@ function EmptyGraph({ onBuild }: { onBuild: () => void }) {
       <div className="flex gap-2">
         <button
           type="button"
-          disabled
-          title="Extraction arrives in a later version"
+          disabled={!canExtract}
+          title={canExtract ? undefined : "Extraction needs the parsed document"}
           className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
+          onClick={onExtract}
         >
           Run extraction
         </button>
