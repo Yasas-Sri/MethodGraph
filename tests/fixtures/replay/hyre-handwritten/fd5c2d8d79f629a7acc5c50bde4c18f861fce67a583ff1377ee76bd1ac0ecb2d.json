@@ -1,0 +1,7 @@
+{
+  "key": "fd5c2d8d79f629a7acc5c50bde4c18f861fce67a583ff1377ee76bd1ac0ecb2d",
+  "prompt_id": "group_stages",
+  "prompt_version": "1",
+  "response": "{\"stages\": [{\"name\": \"Hybrid retrieval\", \"description\": \"BM25 and dense scores are fused.\", \"contribution\": \"novel\", \"phase\": \"inference\", \"member_ids\": [\"comp_bm25\", \"model_dense_bi_encoder\", \"comp_faiss_index\", \"algo_score_fusion\"], \"evidence\": [{\"passage_id\": \"P3\", \"quote\": \"a hybrid retriever selects the top 100 passages\"}]}, {\"name\": \"Reranking\", \"description\": \"Candidates are reordered jointly.\", \"contribution\": \"novel\", \"phase\": \"inference\", \"member_ids\": [\"model_listwise_reranker\", \"algo_sliding_window_averaging\"], \"evidence\": [{\"passage_id\": \"P3\", \"quote\": \"a listwise reranker reorders these candidates\"}]}, {\"name\": \"Training\", \"description\": \"The reranker is trained.\", \"contribution\": \"unknown\", \"phase\": \"training\", \"member_ids\": [\"training_reranker_training\", \"objective_listwise_softmax_loss\", \"optimizer_adamw\"], \"evidence\": [{\"passage_id\": \"P10\", \"quote\": \"We fine-tune the dense encoder and train the reranker\"}]}], \"top_level_ids\": [\"model_reader\"]}",
+  "created_at": "2026-12-13T14:28:26+00:00"
+}

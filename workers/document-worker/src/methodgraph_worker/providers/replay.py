@@ -7,12 +7,16 @@ recorded settings, so they match what the real provider produced."""
 from __future__ import annotations
 
 import json
+import os
+import time
 from pathlib import Path
 
 from methodgraph_worker.cache import read_entry
 from methodgraph_worker.providers.base import LLMRequest, ProviderConfig, cache_key, provider_error
 
 PROVIDER_FILE = "provider.json"
+# Dev only: seconds to wait per answer, so a replayed run in the app can be cancelled midway.
+DELAY_ENV = "METHODGRAPH_REPLAY_DELAY_S"
 
 
 class ReplayProvider:
@@ -27,6 +31,8 @@ class ReplayProvider:
             raise provider_error(f"Replay directory {self.dir} has no valid {PROVIDER_FILE}: {e}") from e
 
     def complete(self, req: LLMRequest) -> str:
+        if delay := float(os.environ.get(DELAY_ENV) or 0):
+            time.sleep(delay)
         key = cache_key(self.recorded, req)
         text = read_entry(self.dir, key)
         if text is None:

@@ -7,6 +7,8 @@ recording in tests/fixtures/replay/hyre-sample/ once it exists (scripts/record_r
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -311,3 +313,27 @@ def test_recorded_replay(tmp_path: Path) -> None:
     assert check.returncode == 0, check.stdout + check.stderr
     assert run["schema_problems"] == []
     assert json.loads(out.read_text())["nodes"], "the recorded run found components"
+
+
+# The hand-written answers as a replay set, for trying extraction in the app without a model
+# (P3-10: start the app with METHODGRAPH_REPLAY_DIR pointing here). Regenerate with UPDATE_SNAPSHOTS=1.
+HANDWRITTEN = REPO / "tests/fixtures/replay/hyre-handwritten"
+
+
+def responses(directory: Path) -> dict[str, str]:
+    return {
+        f.name: json.loads(f.read_text())["response"] for f in directory.glob("*.json") if f.name != "provider.json"
+    }
+
+
+def test_handwritten_replay_set_is_current(tmp_path: Path) -> None:
+    fresh = tmp_path / "replay"
+    record(DOCUMENT, fresh, HandWritten())
+    if os.environ.get("UPDATE_SNAPSHOTS"):
+        shutil.rmtree(HANDWRITTEN, ignore_errors=True)
+        shutil.copytree(fresh, HANDWRITTEN)
+    assert responses(HANDWRITTEN) == responses(fresh), "run with UPDATE_SNAPSHOTS=1 to regenerate"
+    out = tmp_path / CANDIDATE_FILE
+    cfg = ProviderConfig(kind="replay", base_url="replay://", model="replay", replay_dir=str(HANDWRITTEN))
+    run_extraction(DOCUMENT, out, "run-001", make_provider(cfg))
+    assert validate(out).returncode == 0
