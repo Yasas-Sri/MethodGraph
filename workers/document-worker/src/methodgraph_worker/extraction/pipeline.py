@@ -26,6 +26,7 @@ from methodgraph_worker.models.generated.document import Document
 from methodgraph_worker.prompts import load
 from methodgraph_worker.protocol import Cancelled
 from methodgraph_worker.providers import LLMRequest, Provider, ProviderConfig
+from methodgraph_worker.providers.replay import PROVIDER_FILE
 
 Progress = Callable[[str, int, int | None, str], None]
 CANDIDATE_FILE = "graph.candidate.json"
@@ -147,18 +148,22 @@ def run_extraction(
 
 
 def record(document_path: Path, replay_dir: Path, provider: Provider) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Run the pipeline once with a real provider and keep every response as a replay set
+    """Run the pipeline with a real provider and keep every response as a replay set
     (extraction-pipeline.md "Replay provider"): the cache format is the replay format, so the
-    replay dir is simply the run's cache. Old entries are removed first so the set matches one run.
-    Returns (run.json, graph.candidate.json)."""
+    replay dir is simply the run's cache. A rerun after a failure (rate limit, network) resumes from
+    the responses already saved; entries the completed run didn't use are removed afterwards, so
+    the set matches one run. Returns (run.json, graph.candidate.json)."""
     replay_dir.mkdir(parents=True, exist_ok=True)
-    for old in replay_dir.glob("*.json"):
-        old.unlink()
-    write_json_atomic(replay_dir / "provider.json", provider.config.model_dump(mode="json", exclude={"replay_dir"}))
+    write_json_atomic(replay_dir / PROVIDER_FILE, provider.config.model_dump(mode="json", exclude={"replay_dir"}))
+    cached = CachedProvider(provider, replay_dir)
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / CANDIDATE_FILE
-        run = run_extraction(document_path, out, "run-record", provider, replay_dir)
-        return run, json.loads(out.read_text(encoding="utf-8"))
+        run = run_extraction(document_path, out, "run-record", cached)
+        graph = json.loads(out.read_text(encoding="utf-8"))
+    for old in replay_dir.glob("*.json"):
+        if old.name != PROVIDER_FILE and old.stem not in cached.used:
+            old.unlink()
+    return run | {"cache_hits": cached.cache_hits}, graph
 
 
 def _now() -> str:

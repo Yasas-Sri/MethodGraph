@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -44,6 +44,7 @@ class CachedProvider:
     directory: Path
     calls: int = 0
     cache_hits: int = 0
+    used: set[str] = field(default_factory=set)  # keys this run asked for
 
     @property
     def config(self) -> ProviderConfig:
@@ -52,6 +53,7 @@ class CachedProvider:
     def complete(self, req: LLMRequest) -> str:
         self.calls += 1
         key = cache_key(self.provider.config, req)
+        self.used.add(key)
         if (hit := read_entry(self.directory, key)) is not None:
             self.cache_hits += 1
             return hit

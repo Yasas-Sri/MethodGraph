@@ -286,7 +286,9 @@ def test_record_then_replay_through_the_handler(tmp_path: Path) -> None:
     (replay_dir).mkdir()
     (replay_dir / "stale.json").write_text("{}")
     run, _ = record(DOCUMENT, replay_dir, HandWritten())
-    assert not (replay_dir / "stale.json").exists(), "a recording replaces the old set"
+    assert not (replay_dir / "stale.json").exists(), "entries the run didn't use are removed"
+    again, _ = record(DOCUMENT, replay_dir, HandWritten())
+    assert (again["calls"], again["cache_hits"]) == (7, 7), "a rerun resumes from the saved responses"
     assert len(list(replay_dir.glob("*.json"))) == run["calls"] + 1, "one entry per call + provider.json"
 
     out = tmp_path / "run" / CANDIDATE_FILE
