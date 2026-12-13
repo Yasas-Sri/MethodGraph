@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::edit::{EditError, EditOp, apply_and_validate};
 use super::types::{Graph, Paper, ReproItem, ReproKey, ReproStatus, Revision, RevisionReason};
-use super::validate::Issue;
+use super::validate::{Issue, validate};
 use crate::document::Document;
 use crate::fs_util::atomic_write;
 
@@ -32,6 +32,9 @@ pub enum StoreError {
     },
     #[error(transparent)]
     Edit(#[from] EditError),
+    /// An extraction candidate with validation errors: a pipeline bug, never promoted.
+    #[error("the extracted graph is invalid: {}", .0.iter().map(|i| format!("{} {}", i.code, i.message)).collect::<Vec<_>>().join("; "))]
+    InvalidCandidate(Vec<Issue>),
 }
 
 fn io(path: &Path) -> impl FnOnce(std::io::Error) -> StoreError + '_ {
@@ -106,6 +109,30 @@ impl GraphStore {
             dir: dir.to_path_buf(),
             graph,
             document: read_json(&dir.join(DOCUMENT_FILE))?,
+            last_file: last_revision_file(&dir.join(REVISIONS_DIR))?,
+            last_file_at: None,
+            interval: REVISION_INTERVAL,
+        };
+        write_graph(&store.dir.join(CURRENT_FILE), &store.graph)?;
+        store.flush()?;
+        Ok(store)
+    }
+
+    /// Make an extraction candidate (`graph.candidate.json`) the project's first graph
+    /// (extraction-pipeline.md E10). It must have no validation errors; its revision is kept
+    /// (revision 1, `initial_extraction`, with the run id).
+    pub fn from_candidate(dir: &Path, candidate: &Path) -> Result<Self, StoreError> {
+        let graph: Graph = read_json(candidate)?
+            .ok_or_else(|| io(candidate)(std::io::Error::from(std::io::ErrorKind::NotFound)))?;
+        let document: Option<Document> = read_json(&dir.join(DOCUMENT_FILE))?;
+        let report = validate(&graph, document.as_ref());
+        if !report.errors.is_empty() {
+            return Err(StoreError::InvalidCandidate(report.errors));
+        }
+        let mut store = Self {
+            dir: dir.to_path_buf(),
+            graph,
+            document,
             last_file: last_revision_file(&dir.join(REVISIONS_DIR))?,
             last_file_at: None,
             interval: REVISION_INTERVAL,

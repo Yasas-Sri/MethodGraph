@@ -16,6 +16,9 @@ const COMMANDS: &[&str] = &[
     "cancel_job",
     "start_parse",
     "test_connection",
+    "start_extraction",
+    "promote_candidate",
+    "get_run",
 ];
 
 fn main() {

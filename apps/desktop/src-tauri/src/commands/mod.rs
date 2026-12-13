@@ -12,7 +12,7 @@ use crate::graph::edit::{EditError, EditOp};
 use crate::graph::revisions::StoreError;
 use crate::graph::types::Graph;
 use crate::graph::validate::Issue;
-use crate::library::{Library, LibraryError};
+use crate::library::{Library, LibraryError, MergeReport};
 use crate::project::{OpenProject, ProjectError, ProjectSummary};
 use crate::settings::{self, Settings, SettingsError};
 
@@ -36,6 +36,9 @@ impl From<LibraryError> for CommandError {
             LibraryError::Project(ProjectError::NotFound(_)) => "not_found",
             LibraryError::NoGraph(_) => "no_graph",
             LibraryError::HasGraph(_) => "has_graph",
+            LibraryError::NoDocument(_) => "no_document",
+            LibraryError::NoRun(..) => "not_found",
+            LibraryError::Store(StoreError::InvalidCandidate(_)) => "invalid_candidate",
             LibraryError::Store(StoreError::Edit(EditError::Invalid(_))) => "invalid_edit",
             LibraryError::Store(StoreError::Edit(_)) => "bad_edit",
             LibraryError::Project(ProjectError::Io { .. })
@@ -232,4 +235,60 @@ pub async fn start_parse(
         params,
         Some(log),
     ))
+}
+
+/// Dev only (P3-10): with `METHODGRAPH_REPLAY_DIR` set when the app starts, extraction answers
+/// from that replay set instead of the saved provider, so the pipeline can be tried without a model.
+pub const REPLAY_ENV: &str = "METHODGRAPH_REPLAY_DIR";
+
+fn extraction_provider(config: &ConfigDir) -> Result<serde_json::Value, CommandError> {
+    if let Some(dir) = std::env::var_os(REPLAY_ENV).filter(|d| !d.is_empty()) {
+        return Ok(serde_json::json!({
+            "kind": "replay", "base_url": "replay://", "model": "replay", "replay_dir": dir.to_string_lossy(),
+        }));
+    }
+    settings::load(&config.0)
+        .worker_provider()
+        .map_err(settings_error)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartedExtraction {
+    job_id: String,
+    run_id: String,
+}
+
+/// Run the extraction pipeline on the project's document (`extract_graph`). Returns the job and
+/// run ids; the candidate is promoted with `promote_candidate` once the job succeeds.
+#[tauri::command]
+pub async fn start_extraction(
+    state: State<'_, AppState>,
+    jobs: State<'_, crate::jobs::Supervisor>,
+    config: State<'_, ConfigDir>,
+    project_id: String,
+) -> Result<StartedExtraction, CommandError> {
+    let provider = extraction_provider(&config)?;
+    let (params, log, run_id) = lock(&state)?.extraction_request(&project_id, provider)?;
+    let job_id = jobs.submit("extract_graph", params, Some(log));
+    Ok(StartedExtraction { job_id, run_id })
+}
+
+#[tauri::command]
+pub async fn promote_candidate(
+    state: State<'_, AppState>,
+    project_id: String,
+    run_id: String,
+) -> Result<MergeReport, CommandError> {
+    Ok(lock(&state)?.promote(&project_id, &run_id)?)
+}
+
+/// A run's `run.json`, for the extraction summary.
+#[tauri::command]
+pub async fn get_run(
+    state: State<'_, AppState>,
+    project_id: String,
+    run_id: String,
+) -> Result<serde_json::Value, CommandError> {
+    Ok(lock(&state)?.run_info(&project_id, &run_id)?)
 }

@@ -32,7 +32,25 @@ pub enum LibraryError {
     HasGraph(String),
     #[error("refusing to delete {0}: it is not inside the projects folder")]
     OutsideRoot(PathBuf),
+    #[error("project '{0}' has no parsed document yet")]
+    NoDocument(String),
+    #[error("no extraction run '{1}' in project '{0}'")]
+    NoRun(String, String),
 }
+
+/// Outcome of promoting a candidate (extraction-pipeline.md §8); matches `MergeReport` in
+/// `Backend.ts`. The first extraction only adds; the other lists come with re-extraction (P4-05).
+#[derive(Debug, Default, serde::Serialize)]
+pub struct MergeReport {
+    pub kept: Vec<String>,
+    pub replaced: Vec<String>,
+    pub removed: Vec<String>,
+    pub added: Vec<String>,
+}
+
+pub const EXTRACTION_DIR: &str = "extraction";
+pub const CANDIDATE_FILE: &str = "graph.candidate.json";
+pub const CACHE_DIR: &str = "cache/llm";
 
 pub struct Library {
     root: PathBuf,
@@ -170,6 +188,79 @@ impl Library {
         Ok((params, dir.join("logs/worker.log")))
     }
 
+    /// Params for an `extract_graph` job, the log its stderr goes to, and the new run id
+    /// (`run-NNN`, one more than the highest run folder, so a cancelled run keeps its own). Every
+    /// run shares the project's LLM cache, so running again after a cancel resumes from it. Only
+    /// the first extraction for now: with a graph, re-extraction needs the §8 merge (P4-05).
+    pub fn extraction_request(
+        &self,
+        id: &str,
+        provider: serde_json::Value,
+    ) -> Result<(serde_json::Value, PathBuf, String), LibraryError> {
+        let dir = self.dir(id)?;
+        if !dir.join(DOCUMENT_FILE).is_file() {
+            return Err(LibraryError::NoDocument(id.into()));
+        }
+        if dir.join(GRAPH_FILE).is_file() {
+            return Err(LibraryError::HasGraph(id.into()));
+        }
+        let last = fs::read_dir(dir.join(EXTRACTION_DIR))
+            .map(|entries| {
+                entries
+                    .filter_map(|e| e.ok())
+                    .filter_map(|e| run_number(&e.file_name().to_string_lossy()))
+                    .max()
+                    .unwrap_or(0)
+            })
+            .unwrap_or(0);
+        let run_id = format!("run-{:03}", last + 1);
+        let params = serde_json::json!({
+            "document_path": dir.join(DOCUMENT_FILE),
+            "output_path": dir.join(EXTRACTION_DIR).join(&run_id).join(CANDIDATE_FILE),
+            "run_id": run_id,
+            "provider": provider,
+            "cache_dir": dir.join(CACHE_DIR),
+        });
+        Ok((params, dir.join("logs/worker.log"), run_id))
+    }
+
+    /// Make a run's candidate the project's first graph. A candidate with validation errors is
+    /// refused (a pipeline bug); so is a project that already has a graph (P4-05 merges).
+    pub fn promote(&mut self, id: &str, run_id: &str) -> Result<MergeReport, LibraryError> {
+        let dir = self.dir(id)?;
+        let candidate = self.run_dir(id, run_id)?.join(CANDIDATE_FILE);
+        if !candidate.is_file() {
+            return Err(LibraryError::NoRun(id.into(), run_id.into()));
+        }
+        if dir.join(GRAPH_FILE).is_file() {
+            return Err(LibraryError::HasGraph(id.into()));
+        }
+        let store = GraphStore::from_candidate(&dir, &candidate)?;
+        let g = store.graph();
+        let added = g.nodes.iter().map(|n| n.id.clone());
+        let added = added.chain(g.edges.iter().map(|e| e.id.clone())).collect();
+        self.open.insert(id.to_string(), store);
+        Ok(MergeReport {
+            added,
+            ..MergeReport::default()
+        })
+    }
+
+    /// A run's `run.json` (stats for the extraction summary).
+    pub fn run_info(&self, id: &str, run_id: &str) -> Result<serde_json::Value, LibraryError> {
+        let path = self.run_dir(id, run_id)?.join("run.json");
+        let bytes = fs::read(&path).map_err(|_| LibraryError::NoRun(id.into(), run_id.into()))?;
+        serde_json::from_slice(&bytes).map_err(|_| LibraryError::NoRun(id.into(), run_id.into()))
+    }
+
+    /// `extraction/<run_id>`; only `run-NNN` ids, so a run id can't reach outside the folder.
+    fn run_dir(&self, id: &str, run_id: &str) -> Result<PathBuf, LibraryError> {
+        if run_number(run_id).is_none() {
+            return Err(LibraryError::NoRun(id.into(), run_id.into()));
+        }
+        Ok(self.dir(id)?.join(EXTRACTION_DIR).join(run_id))
+    }
+
     /// Drop the project from the library; with `delete_files`, also delete its folder.
     /// Without, the folder stays and a later index rebuild would list it again.
     pub fn remove(&mut self, id: &str, delete_files: bool) -> Result<(), LibraryError> {
@@ -211,4 +302,12 @@ impl Library {
             .ok_or_else(|| ProjectError::NotFound(id.into()))?;
         Ok(PathBuf::from(entry.summary.path))
     }
+}
+
+fn run_number(name: &str) -> Option<u32> {
+    let digits = name.strip_prefix("run-")?;
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse().ok()
 }

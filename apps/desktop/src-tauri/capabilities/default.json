@@ -19,6 +19,9 @@
     "allow-save-settings",
     "allow-cancel-job",
     "allow-start-parse",
-    "allow-test-connection"
+    "allow-test-connection",
+    "allow-start-extraction",
+    "allow-promote-candidate",
+    "allow-get-run"
   ]
 }
