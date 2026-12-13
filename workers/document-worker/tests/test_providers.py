@@ -171,6 +171,18 @@ def test_openai_unexpected_response_shape(httpserver: HTTPServer) -> None:
         openai(httpserver).complete(REQ)
 
 
+def test_openai_cut_off_answer_names_max_tokens(httpserver: HTTPServer, tmp_path: Path) -> None:
+    """Thinking models can spend the whole budget; say so instead of failing later as "not JSON"."""
+    reply = chat_reply('{"candidates": [{"name": "BM')
+    reply["choices"][0]["finish_reason"] = "length"
+    httpserver.expect_request("/v1/chat/completions").respond_with_json(reply)
+    cached = CachedProvider(openai(httpserver, max_tokens=2048), tmp_path)
+    with pytest.raises(WorkerError, match=r"cut off at max_tokens \(2048\)") as e:
+        cached.complete(REQ)
+    assert e.value.code == "provider_error"
+    assert list(tmp_path.iterdir()) == [], "a cut-off answer is not cached"
+
+
 # ---- Anthropic -----------------------------------------------------------------------------------
 
 
@@ -227,6 +239,12 @@ def test_anthropic_errors(httpserver: HTTPServer, monkeypatch: pytest.MonkeyPatc
         p.complete(REQ)
     with pytest.raises(WorkerError, match="declined"):
         p.complete(REQ)
+
+
+def test_anthropic_cut_off_answer_names_max_tokens(httpserver: HTTPServer, monkeypatch: pytest.MonkeyPatch) -> None:
+    httpserver.expect_request("/v1/messages").respond_with_json(messages_reply('{"candidates": [', stop="max_tokens"))
+    with pytest.raises(WorkerError, match=r"cut off at max_tokens \(512\)"):
+        anthropic_provider(httpserver, monkeypatch, max_tokens=512).complete(REQ)
 
 
 def test_anthropic_timeout(httpserver: HTTPServer, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -305,6 +323,19 @@ def test_replay_needs_a_recorded_provider(tmp_path: Path) -> None:
 
 
 # ---- test_provider (Settings' "Test connection") -------------------------------------------------
+
+
+def test_test_provider_accepts_a_cut_off_ping(httpserver: HTTPServer) -> None:
+    """A thinking model can't answer in 8 tokens; the connection still works."""
+    reply = chat_reply("")
+    reply["choices"][0]["finish_reason"] = "length"
+    httpserver.expect_request("/v1/chat/completions").respond_with_json(reply)
+    from methodgraph_worker.handlers import test_provider
+    from methodgraph_worker.protocol import JobContext
+
+    provider = {"kind": "openai_compatible", "base_url": httpserver.url_for("/v1"), "model": "m1"}
+    out = test_provider({"provider": provider}, JobContext("job_1", lambda _e: None))
+    assert out["model"] == "m1" and "connection works" in out["reply"]
 
 
 def test_test_provider_handler(httpserver: HTTPServer) -> None:

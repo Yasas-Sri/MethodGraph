@@ -7,7 +7,7 @@ from typing import Any
 
 import anthropic
 
-from methodgraph_worker.providers.base import LLMRequest, ProviderConfig, provider_error, unreachable
+from methodgraph_worker.providers.base import LLMRequest, ProviderConfig, cut_off, provider_error, unreachable
 
 MAX_RETRIES = 3  # the SDK retries connection errors, timeouts, 408/409/429 and 5xx with backoff
 
@@ -70,6 +70,8 @@ class AnthropicProvider:
                 f"Anthropic returned HTTP {e.status_code}: {e.message}",
                 retryable=e.status_code >= 500 or e.status_code == 429,
             ) from e
+        if msg.stop_reason == "max_tokens":
+            raise cut_off(req.max_tokens or cfg.max_tokens)
         if msg.stop_reason == "refusal":
             raise provider_error("The model declined this request (stop_reason: refusal).")
         text = "".join(b.text for b in msg.content if b.type == "text")

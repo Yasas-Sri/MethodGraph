@@ -98,6 +98,16 @@ def provider_error(message: str, retryable: bool = False) -> WorkerError:
     return WorkerError("provider_error", message, retryable=retryable)
 
 
+def cut_off(max_tokens: int) -> WorkerError:
+    """The answer hit the token limit. Ends the run: every later call would hit it too."""
+    return WorkerError(
+        "provider_error",
+        f"The model's answer was cut off at max_tokens ({max_tokens}) before it finished. "
+        "Raise max tokens in Settings; models that think before answering need much more (e.g. 16384).",
+        details={"cut_off": True, "max_tokens": max_tokens},
+    )
+
+
 def make_provider(cfg: ProviderConfig) -> Provider:
     if cfg.kind == "anthropic":
         from methodgraph_worker.providers.anthropic import AnthropicProvider

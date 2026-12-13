@@ -54,7 +54,12 @@ def test_provider(params: dict[str, Any], ctx: JobContext) -> dict[str, Any]:
     except ValidationError as e:
         raise WorkerError("bad_request", f"Invalid provider: {e.errors()[0]['msg']}") from e
     start = time.monotonic()
-    reply = make_provider(cfg).complete(PING)
+    try:
+        reply = make_provider(cfg).complete(PING)
+    except WorkerError as e:
+        if not (e.details or {}).get("cut_off"):
+            raise
+        reply = "(answer cut off at the test's tiny token limit: the connection works)"
     return {"model": cfg.model, "latency_ms": round((time.monotonic() - start) * 1000), "reply": reply[:200]}
 
 

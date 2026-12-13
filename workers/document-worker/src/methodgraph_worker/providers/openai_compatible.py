@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from methodgraph_worker.providers.base import LLMRequest, ProviderConfig, provider_error, unreachable
+from methodgraph_worker.providers.base import LLMRequest, ProviderConfig, cut_off, provider_error, unreachable
 
 MAX_RETRIES = 3
 
@@ -55,7 +55,7 @@ class OpenAICompatibleProvider:
                     raise unreachable(cfg, str(e) or type(e).__name__) from e
             else:
                 if r.status_code < 400:
-                    return _content(r)
+                    return _content(r, req.max_tokens or cfg.max_tokens)
                 if r.status_code < 500 or last:
                     raise provider_error(
                         f"{cfg.base_url} returned HTTP {r.status_code}: {r.text[:300]}",
@@ -65,11 +65,14 @@ class OpenAICompatibleProvider:
         raise AssertionError("unreachable")  # the loop always returns or raises
 
 
-def _content(r: httpx.Response) -> str:
+def _content(r: httpx.Response, max_tokens: int) -> str:
     try:
-        content = r.json()["choices"][0]["message"]["content"]
+        choice = r.json()["choices"][0]
+        content = choice["message"]["content"]
     except (ValueError, KeyError, IndexError, TypeError) as e:
         raise provider_error(f"Unexpected response shape: {r.text[:300]}") from e
+    if choice.get("finish_reason") == "length":
+        raise cut_off(max_tokens)
     if not isinstance(content, str):
         raise provider_error("The response had no text content.")
     return content
