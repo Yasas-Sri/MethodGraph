@@ -1,13 +1,40 @@
 // Inspector panel (docs/ui-spec.md §4). Sections in spec order; empty ones are hidden.
 
 import { FileSearch, TriangleAlert, User } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
+import type { EditOp } from "../../lib/backend/editOps";
 import type { Edge, Evidence, Graph, Node } from "../../lib/types/generated/graph";
 import { EDGE_TAG, TYPE_ICON } from "./encoding";
 import { type Selection, useReaderStore } from "./readerStore";
 import { TexSymbol } from "./TexSymbol";
 
-export function Inspector({ graph, selection }: { graph: Graph; selection: Selection }) {
+/** Read-mode light editing (ui-spec §4): present when the inspector may edit. */
+const EditContext = createContext<((ops: EditOp[]) => void) | null>(null);
+
+export function Inspector({
+  graph,
+  selection,
+  onEdit,
+  error,
+}: {
+  graph: Graph;
+  selection: Selection;
+  onEdit?: (ops: EditOp[]) => void;
+  error?: string | null;
+}) {
+  return (
+    <EditContext.Provider value={onEdit ?? null}>
+      {error && (
+        <p role="alert" className="m-2 rounded bg-red-50 p-2 text-sm text-red-800">
+          {error}
+        </p>
+      )}
+      <Selected graph={graph} selection={selection} />
+    </EditContext.Provider>
+  );
+}
+
+function Selected({ graph, selection }: { graph: Graph; selection: Selection }) {
   if (!selection) {
     return <p className="p-4 text-sm text-neutral-500">Select a node or edge to inspect it.</p>;
   }
@@ -22,6 +49,109 @@ export function Inspector({ graph, selection }: { graph: Graph; selection: Selec
         <EdgeInspector key={e.id} graph={graph} edge={e} />
       ))}
     </div>
+  );
+}
+
+/**
+ * A text field that sends its value when it loses focus (or on Enter, single-line); Escape
+ * reverts. The parent keys it by item and value, so an undo shows the restored text.
+ */
+function TextField({
+  label,
+  value,
+  multiline,
+  placeholder,
+  className = "",
+  onCommit,
+}: {
+  label: string;
+  value: string;
+  multiline?: boolean;
+  placeholder?: string;
+  className?: string;
+  onCommit: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const commit = () => {
+    if (draft !== value) onCommit(draft);
+  };
+  const props = {
+    "aria-label": label,
+    value: draft,
+    placeholder,
+    className: `w-full rounded border border-transparent bg-transparent px-1 hover:border-neutral-300 focus:border-neutral-500 focus:bg-white focus:outline-none ${className}`,
+    onChange: (e: { target: { value: string } }) => setDraft(e.target.value),
+    onBlur: commit,
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (e.key === "Escape") {
+        // Revert only: the canvas's Escape would blur the field (committing the draft) and
+        // clear the selection.
+        e.stopPropagation();
+        setDraft(value);
+      }
+      if (e.key === "Enter" && !multiline) commit();
+    },
+  };
+  return multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />;
+}
+
+function Picker<T extends string>({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  onPick: (value: T) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      className="rounded bg-neutral-100 px-1 py-0.5 text-xs"
+      onChange={(e) => onPick(e.target.value as T)}
+    >
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The note field: editable when the inspector may edit, otherwise shown only if set. */
+function NoteSection({
+  id,
+  note,
+  patch,
+}: {
+  id: string;
+  note: string | null | undefined;
+  patch: (p: object) => void;
+}) {
+  const edit = useContext(EditContext);
+  if (!edit) {
+    return note ? (
+      <Section title="Note">
+        <p className="text-sm whitespace-pre-wrap">{note}</p>
+      </Section>
+    ) : null;
+  }
+  return (
+    <Section title="Note">
+      <TextField
+        key={`${id}:${note ?? ""}`}
+        label="Note"
+        multiline
+        value={note ?? ""}
+        placeholder="Add a note"
+        className="text-sm"
+        onCommit={(v) => patch({ user_note: v.trim() ? v : null })}
+      />
+    </Section>
   );
 }
 
@@ -151,6 +281,8 @@ function ProvenanceChip({ item }: { item: Pick<Node, "provenance"> }) {
 
 function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
   const select = useReaderStore((s) => s.select);
+  const edit = useContext(EditContext);
+  const patch = (p: Partial<Node>) => edit?.([{ op: "update_node", id: node.id, patch: p }]);
   const Icon = TYPE_ICON[node.type];
   const live = graph.edges.filter((e) => e.review_status !== "rejected");
   const incoming = live.filter((e) => e.target === node.id);
@@ -181,27 +313,75 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
       <header className="px-4 py-3">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <Icon className="size-4 shrink-0" aria-hidden />
-          {node.name}
+          {edit ? (
+            <TextField
+              key={`${node.id}:${node.name}`}
+              label="Name"
+              value={node.name}
+              onCommit={(name) => name.trim() && patch({ name: name.trim() })}
+            />
+          ) : (
+            node.name
+          )}
         </h2>
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-2 flex flex-wrap items-center gap-1">
           <Chip>{node.type}</Chip>
-          {node.contribution === "novel" && (
-            <Chip className="bg-violet-100 text-violet-800">novel ★</Chip>
+          {edit ? (
+            <Picker
+              label="Contribution"
+              value={node.contribution}
+              options={["novel", "reused", "unknown"] as const}
+              // Only a reused component keeps its citation (V010); undo brings it back.
+              onPick={(contribution) =>
+                patch(
+                  contribution === "reused"
+                    ? { contribution }
+                    : { contribution, reused_from: null },
+                )
+              }
+            />
+          ) : (
+            node.contribution === "novel" && (
+              <Chip className="bg-violet-100 text-violet-800">novel ★</Chip>
+            )
           )}
           {node.contribution === "reused" && (
             <Chip>reused{node.reused_from ? ` · ${node.reused_from}` : ""}</Chip>
           )}
-          {node.contribution === "unknown" && <Chip>contribution unknown</Chip>}
-          <Chip>{node.phase}</Chip>
+          {!edit && node.contribution === "unknown" && <Chip>contribution unknown</Chip>}
+          {edit ? (
+            <Picker
+              label="Phase"
+              value={node.phase}
+              options={["training", "inference", "both", "unknown"] as const}
+              onPick={(phase) => patch({ phase })}
+            />
+          ) : (
+            <Chip>{node.phase}</Chip>
+          )}
           <ProvenanceChip item={node} />
           <Chip>{node.review_status}</Chip>
         </div>
       </header>
 
-      {node.description && (
+      {edit ? (
         <Section title="Description">
-          <p className="text-sm">{node.description}</p>
+          <TextField
+            key={`${node.id}:${node.description}`}
+            label="Description"
+            multiline
+            value={node.description}
+            placeholder="Add a description"
+            className="text-sm"
+            onCommit={(description) => patch({ description })}
+          />
         </Section>
+      ) : (
+        node.description && (
+          <Section title="Description">
+            <p className="text-sm">{node.description}</p>
+          </Section>
+        )
       )}
 
       {(node.inputs.length > 0 ||
@@ -305,17 +485,15 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
         </Section>
       )}
 
-      {node.user_note && (
-        <Section title="Note">
-          <p className="text-sm whitespace-pre-wrap">{node.user_note}</p>
-        </Section>
-      )}
+      <NoteSection id={node.id} note={node.user_note} patch={patch} />
     </article>
   );
 }
 
 function EdgeInspector({ graph, edge }: { graph: Graph; edge: Edge }) {
   const select = useReaderStore((s) => s.select);
+  const edit = useContext(EditContext);
+  const patch = (p: Partial<Edge>) => edit?.([{ op: "update_edge", id: edge.id, patch: p }]);
   const endpoint = (id: string) => (
     <button
       type="button"
@@ -343,11 +521,7 @@ function EdgeInspector({ graph, edge }: { graph: Graph; edge: Edge }) {
         </Section>
       )}
       <EvidenceSection graph={graph} ids={edge.evidence_ids} />
-      {edge.user_note && (
-        <Section title="Note">
-          <p className="text-sm whitespace-pre-wrap">{edge.user_note}</p>
-        </Section>
-      )}
+      <NoteSection id={edge.id} note={edge.user_note} patch={patch} />
     </article>
   );
 }

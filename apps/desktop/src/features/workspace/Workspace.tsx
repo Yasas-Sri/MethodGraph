@@ -15,6 +15,8 @@ import { RemoteBadge } from "../settings/RemoteBadge";
 import { useSettingsStore } from "../settings/settingsStore";
 import { ExtractionPanel } from "../extraction/ExtractionPanel";
 import { ParseStatus, ParseWarnings } from "./ParsePanel";
+import { useGraphEditor } from "../editing/useGraphEditor";
+import type { Graph } from "../../lib/types/generated/graph";
 
 const TABS = ["Graph", "Reproducibility", "Notation", "Outline"] as const;
 type Tab = (typeof TABS)[number];
@@ -40,6 +42,8 @@ export function Workspace({
   const job = useJob(parseJob?.id ?? null);
   const autoParsed = useRef(false);
   const [extracting, setExtracting] = useState(false);
+  const setGraph = useCallback((graph: Graph) => setProject((p) => p && { ...p, graph }), []);
+  const editor = useGraphEditor(projectId, project?.graph ?? null, setGraph);
 
   const parse = useCallback(
     async (parser?: Parser) => {
@@ -218,7 +222,14 @@ export function Workspace({
               className="min-h-0 flex-[2] overflow-y-auto border-t bg-white"
               aria-label="Inspector"
             >
-              {project.graph && <Inspector graph={project.graph} selection={selection} />}
+              {project.graph && (
+                <Inspector
+                  graph={project.graph}
+                  selection={selection}
+                  onEdit={editor.edit}
+                  error={editor.error}
+                />
+              )}
             </aside>
           </div>
         </div>

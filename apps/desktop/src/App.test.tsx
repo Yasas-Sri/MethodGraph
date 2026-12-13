@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test, vi } from "vitest";
 import hyreDocument from "../../../fixtures/papers/hyre-sample/normalized-document.json";
+import hyreGraph from "../../../fixtures/expected-graphs/hyre-sample.graph.json";
 import App from "./App";
 import { BackendProvider } from "./lib/backend/BackendProvider";
-import { MockBackend } from "./lib/backend/mock/MockBackend";
+import { HYRE_PROJECT_ID, MockBackend } from "./lib/backend/mock/MockBackend";
 import { useReaderStore } from "./features/reader/readerStore";
 import { installReactFlowMocks } from "./test/reactFlowMocks";
 import { syncLayout } from "./test/syncLayout";
@@ -41,10 +42,96 @@ test("clicking a node shows it in the inspector", async () => {
   fireEvent.click(node);
   const inspector = screen.getByRole("complementary", { name: "Inspector" });
   await waitFor(() =>
-    expect(within(inspector).getByRole("heading", { level: 2 })).toHaveTextContent(
+    expect(within(inspector).getByRole("heading", { level: 2 })).toHaveAccessibleName(
       "Passage splitting",
     ),
   );
+});
+
+test("inline edits in the inspector, then undo and redo with the keyboard", async () => {
+  const backend = await openHyre();
+  const apply = vi.spyOn(backend, "applyEdits");
+  fireEvent.click(
+    document.querySelector('[data-id="prep_passage_split"].react-flow__node') as HTMLElement,
+  );
+  const inspector = screen.getByRole("complementary", { name: "Inspector" });
+  const name = await within(inspector).findByRole("textbox", { name: "Name" });
+
+  fireEvent.change(name, { target: { value: "Chunking" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  await waitFor(() =>
+    expect(within(inspector).getByRole("textbox", { name: "Name" })).toHaveValue("Chunking"),
+  );
+  expect(within(inspector).getByText("edited")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(document.querySelector('[data-id="prep_passage_split"]')).toHaveTextContent("Chunking"),
+  );
+
+  fireEvent.change(within(inspector).getByRole("combobox", { name: "Phase" }), {
+    target: { value: "training" },
+  });
+  const note = within(inspector).getByRole("textbox", { name: "Note" });
+  fireEvent.change(note, { target: { value: "Check the window size." } });
+  fireEvent.blur(note);
+  await waitFor(() => expect(apply).toHaveBeenCalledTimes(3));
+  expect(apply.mock.calls.map(([, ops]) => ops)).toEqual([
+    [{ op: "update_node", id: "prep_passage_split", patch: { name: "Chunking" } }],
+    [{ op: "update_node", id: "prep_passage_split", patch: { phase: "training" } }],
+    [
+      {
+        op: "update_node",
+        id: "prep_passage_split",
+        patch: { user_note: "Check the window size." },
+      },
+    ],
+  ]);
+
+  // Undo all three: back to the fixture node exactly.
+  const before = structuredClone(hyreGraph.nodes.find((n) => n.id === "prep_passage_split"));
+  for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  await waitFor(() => expect(apply).toHaveBeenCalledTimes(6));
+  const undone = (await backend.openProject(HYRE_PROJECT_ID)).graph;
+  expect(undone?.nodes.find((n) => n.id === "prep_passage_split")).toEqual(before);
+  expect(within(inspector).getByRole("textbox", { name: "Name" })).toHaveValue("Passage splitting");
+
+  fireEvent.keyDown(window, { key: "Z", ctrlKey: true, shiftKey: true });
+  await waitFor(() =>
+    expect(within(inspector).getByRole("textbox", { name: "Name" })).toHaveValue("Chunking"),
+  );
+  // Escape throws a draft away.
+  const draft = within(inspector).getByRole("textbox", { name: "Description" });
+  fireEvent.change(draft, { target: { value: "never mind" } });
+  fireEvent.keyDown(draft, { key: "Escape" });
+  fireEvent.blur(draft);
+  expect(draft).not.toHaveValue("never mind");
+  // Typing in a field keeps the browser's own text undo.
+  fireEvent.keyDown(within(inspector).getByRole("textbox", { name: "Name" }), {
+    key: "z",
+    ctrlKey: true,
+  });
+  expect(apply).toHaveBeenCalledTimes(7);
+});
+
+test("an edit the backend rejects is reported and not added to the undo stack", async () => {
+  const backend = await openHyre();
+  fireEvent.click(
+    document.querySelector('[data-id="prep_passage_split"].react-flow__node') as HTMLElement,
+  );
+  const inspector = screen.getByRole("complementary", { name: "Inspector" });
+  vi.spyOn(backend, "applyEdits").mockRejectedValueOnce({
+    code: "validation_failed",
+    message: "V001 duplicate id",
+    retryable: false,
+  });
+  const name = await within(inspector).findByRole("textbox", { name: "Name" });
+  fireEvent.change(name, { target: { value: "Chunking" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  expect(await within(inspector).findByRole("alert")).toHaveTextContent("V001 duplicate id");
+  // The typed text stays so it can be corrected; nothing was applied, so there's nothing to undo.
+  expect(within(inspector).getByRole("textbox", { name: "Name" })).toHaveValue("Chunking");
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(backend.applyEdits).toHaveBeenCalledTimes(1);
 });
 
 test("Reproducibility, Notation and Outline tabs", async () => {
