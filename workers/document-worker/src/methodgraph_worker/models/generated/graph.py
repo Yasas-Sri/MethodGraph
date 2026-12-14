@@ -277,6 +277,18 @@ class Reason(Enum):
     manual_creation = "manual_creation"
 
 
+class MergeReport(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kept: list[str] = Field(
+        ..., description="Reviewed or user items the new run had a different version of; left unchanged."
+    )
+    replaced: list[str] = Field(..., description="Unreviewed items replaced by the new run's version (same id).")
+    removed: list[str] = Field(..., description="Unreviewed items the new run no longer has.")
+    added: list[str] = Field(..., description="New items, added as unreviewed.")
+
+
 class Revision(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -286,6 +298,10 @@ class Revision(BaseModel):
     reason: Reason
     parent_revision: int | None = None
     extraction_run_id: str | None = None
+    merge_report: MergeReport | None = Field(
+        None,
+        description="Set on re_extraction revisions: what the merge with the existing graph did (extraction-pipeline.md §8). Ids of nodes and edges.",
+    )
 
 
 class Positions(BaseModel):

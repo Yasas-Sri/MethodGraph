@@ -55,6 +55,19 @@ fn graph_fixtures_round_trip_and_validate() {
 }
 
 #[test]
+fn a_merge_report_in_the_revision_round_trips_and_validates() {
+    let mut graph = read_json(&repo_root().join("fixtures/expected-graphs/hyre-sample.graph.json"));
+    graph["revision"]["reason"] = "re_extraction".into();
+    graph["revision"]["merge_report"] = serde_json::json!({
+        "kept": ["comp_bm25"], "replaced": ["e_01"], "removed": [], "added": ["comp_new"]
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("g.graph.json");
+    fs::write(&path, serde_json::to_vec(&graph).unwrap()).unwrap();
+    assert_round_trip::<Graph>(&path, "graph.schema.json");
+}
+
+#[test]
 fn document_fixture_round_trips_and_validates() {
     let path = repo_root().join("fixtures/papers/hyre-sample/normalized-document.json");
     assert_round_trip::<Document>(&path, "document.schema.json");

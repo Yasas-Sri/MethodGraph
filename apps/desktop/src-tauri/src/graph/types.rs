@@ -306,6 +306,20 @@ pub struct Revision {
     pub parent_revision: Option<u32>,
     #[serde(default)]
     pub extraction_run_id: Option<String>,
+    /// Set on `re_extraction` revisions (extraction-pipeline.md §8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge_report: Option<MergeReport>,
+}
+
+/// What a re-extraction merge did (extraction-pipeline.md §8); matches `MergeReport` in
+/// `Backend.ts`. The first extraction only adds.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MergeReport {
+    pub kept: Vec<String>,
+    pub replaced: Vec<String>,
+    pub removed: Vec<String>,
+    pub added: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

@@ -279,6 +279,27 @@ export interface Revision {
   reason: "initial_extraction" | "re_extraction" | "user_edit" | "import" | "migration" | "manual_creation";
   parent_revision?: number | null;
   extraction_run_id?: string | null;
+  /**
+   * Set on re_extraction revisions: what the merge with the existing graph did (extraction-pipeline.md §8). Ids of nodes and edges.
+   */
+  merge_report?: {
+    /**
+     * Reviewed or user items the new run had a different version of; left unchanged.
+     */
+    kept: string[];
+    /**
+     * Unreviewed items replaced by the new run's version (same id).
+     */
+    replaced: string[];
+    /**
+     * Unreviewed items the new run no longer has.
+     */
+    removed: string[];
+    /**
+     * New items, added as unreviewed.
+     */
+    added: string[];
+  } | null;
 }
 /**
  * Optional saved positions so manual layout survives reopen. Keyed by node id.

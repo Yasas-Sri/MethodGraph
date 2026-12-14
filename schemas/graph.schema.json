@@ -257,7 +257,24 @@
         "created_at": { "type": "string", "format": "date-time" },
         "reason": { "enum": ["initial_extraction", "re_extraction", "user_edit", "import", "migration", "manual_creation"] },
         "parent_revision": { "type": ["integer", "null"] },
-        "extraction_run_id": { "type": ["string", "null"] }
+        "extraction_run_id": { "type": ["string", "null"] },
+        "merge_report": {
+          "description": "Set on re_extraction revisions: what the merge with the existing graph did (extraction-pipeline.md §8). Ids of nodes and edges.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kept", "replaced", "removed", "added"],
+              "properties": {
+                "kept": { "description": "Reviewed or user items the new run had a different version of; left unchanged.", "type": "array", "items": { "type": "string" } },
+                "replaced": { "description": "Unreviewed items replaced by the new run's version (same id).", "type": "array", "items": { "type": "string" } },
+                "removed": { "description": "Unreviewed items the new run no longer has.", "type": "array", "items": { "type": "string" } },
+                "added": { "description": "New items, added as unreviewed.", "type": "array", "items": { "type": "string" } }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
       }
     },
     "layout": {
