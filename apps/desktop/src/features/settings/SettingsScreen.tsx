@@ -1,6 +1,7 @@
 // Settings (ui-spec §1.3, architecture.md §12). The API key itself never passes through here:
 // only the *name* of the environment variable that holds it.
 
+import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import type { JobId, Parser, Settings } from "../../lib/backend/Backend";
 import { useBackend } from "../../lib/backend/backendContext";
@@ -13,7 +14,7 @@ import { useSettingsStore } from "./settingsStore";
 
 type StructuredOutput = Settings["provider"]["structured_output"];
 
-const FIELD = "rounded border px-2 py-1 text-sm";
+const FIELD = "field";
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const backend = useBackend();
@@ -26,7 +27,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [testError, setTestError] = useState<string | null>(null);
   const test = useJob(testJob);
 
-  if (!draft) return <p className="p-4 text-sm text-neutral-500">Loading settings…</p>;
+  if (!draft) return <p className="p-6 text-ink-3">Loading settings…</p>;
   const provider = (patch: Partial<Settings["provider"]>) =>
     setDraft({ ...draft, provider: { ...draft.provider, ...patch } });
 
@@ -66,18 +67,26 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="h-screen overflow-y-auto bg-neutral-50 text-neutral-900">
-      <header className="flex items-center gap-3 border-b bg-white px-4 py-2">
-        <button type="button" className="text-sm text-neutral-600 hover:underline" onClick={onBack}>
-          ← Library
+    <div className="h-screen overflow-y-auto">
+      <header className="sticky top-0 z-10 flex h-11 items-center gap-2 border-b border-line bg-surface pr-4 pl-2">
+        <button type="button" className="btn btn-ghost" onClick={onBack}>
+          <ChevronLeft />
+          Library
         </button>
-        <h1 className="text-base font-semibold">Settings</h1>
+        <span className="h-4 w-px bg-line" aria-hidden />
+        <h1 className="px-1 font-semibold">Settings</h1>
+        <span className="ml-auto" />
         <RemoteBadge />
       </header>
-      <form className="mx-auto flex max-w-xl flex-col gap-4 p-6" onSubmit={onSubmit}>
-        <fieldset className="flex flex-col gap-3 rounded border bg-white p-4">
-          <legend className="px-1 text-sm font-semibold">Language model</legend>
-          <label className="flex flex-col gap-1 text-sm">
+      <form className="mx-auto flex max-w-xl flex-col gap-5 px-6 py-8" onSubmit={onSubmit}>
+        <fieldset className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5">
+          <legend className="float-left mb-1 w-full">
+            <span className="block text-[14px] font-semibold">Language model</span>
+            <span className="block text-xs font-normal text-ink-3">
+              Used for extraction. Local servers keep your papers on this machine.
+            </span>
+          </legend>
+          <label className="flex flex-col gap-1.5 font-medium">
             Preset
             <select
               className={FIELD}
@@ -95,7 +104,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1.5 font-medium">
             API type
             <select
               className={FIELD}
@@ -115,7 +124,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               <option value="anthropic">Anthropic (Claude, native API)</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1.5 font-medium">
             Base URL
             <input
               className={FIELD}
@@ -123,12 +132,12 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               onChange={(e) => provider({ base_url: e.target.value })}
             />
             {isRemote(draft.provider.base_url) && (
-              <span className="text-xs text-amber-800">
+              <span className="text-xs font-normal text-warn">
                 Remote endpoint: extraction sends paper text to {hostOf(draft.provider.base_url)}.
               </span>
             )}
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1.5 font-medium">
             Model
             <input
               className={FIELD}
@@ -136,7 +145,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               onChange={(e) => provider({ model: e.target.value })}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1.5 font-medium">
             API key environment variable
             <input
               className={FIELD}
@@ -144,13 +153,13 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               value={draft.provider.api_key_env ?? ""}
               onChange={(e) => provider({ api_key_env: e.target.value.trim() || null })}
             />
-            <span className="text-xs text-neutral-500">
+            <span className="text-xs font-normal text-ink-3">
               The name of the variable, not the key. MethodGraph reads the key from your environment
               when it calls the model and never stores it.
             </span>
           </label>
           <div className="flex gap-3">
-            <label className="flex flex-1 flex-col gap-1 text-sm">
+            <label className="flex flex-1 flex-col gap-1.5 font-medium">
               Temperature
               <input
                 type="number"
@@ -168,7 +177,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
                 onChange={(e) => provider({ temperature: e.target.valueAsNumber || 0 })}
               />
             </label>
-            <label className="flex flex-1 flex-col gap-1 text-sm">
+            <label className="flex flex-1 flex-col gap-1.5 font-medium">
               Max tokens
               <input
                 type="number"
@@ -180,7 +189,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               />
             </label>
           </div>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1.5 font-medium">
             Structured output
             <select
               className={FIELD}
@@ -201,7 +210,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               title={
                 dirty ? "Save your changes first" : "Send one tiny request to the saved provider"
               }
-              className="rounded border px-3 py-1 text-sm disabled:opacity-40"
+              className="btn"
               onClick={() => void testConnection()}
             >
               Test connection
@@ -214,15 +223,15 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           </div>
         </fieldset>
 
-        <fieldset className="flex flex-col gap-2 rounded border bg-white p-4">
-          <legend className="px-1 text-sm font-semibold">PDF parser</legend>
+        <fieldset className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface p-5">
+          <legend className="float-left mb-1 w-full text-[14px] font-semibold">PDF parser</legend>
           {(
             [
               ["docling", "Docling: better layout, tables and equations; slower"],
               ["pymupdf", "PyMuPDF: fast, plain text layout"],
             ] as [Parser, string][]
           ).map(([value, label]) => (
-            <label key={value} className="flex items-center gap-2 text-sm">
+            <label key={value} className="flex items-center gap-2">
               <input
                 type="radio"
                 name="parser"
@@ -238,7 +247,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           <div
             role="alertdialog"
             aria-label="Confirm remote endpoint"
-            className="flex flex-col gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm"
+            className="flex flex-col gap-3 rounded-lg border border-warn/30 bg-warn-soft p-4"
           >
             <p>
               Extraction will send the text of your papers to{" "}
@@ -248,7 +257,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             <div className="flex gap-2">
               <button
                 type="button"
-                className="rounded bg-amber-700 px-3 py-1 text-white"
+                className="btn border-warn bg-warn text-white hover:!bg-[#7a4c05]"
                 onClick={() => {
                   setConfirmRemote(false);
                   void store({ ...draft, remote_warning_acknowledged: true });
@@ -258,7 +267,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               </button>
               <button
                 type="button"
-                className="rounded px-3 py-1"
+                className="btn btn-ghost"
                 onClick={() => setConfirmRemote(false)}
               >
                 Cancel
@@ -266,17 +275,14 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             </div>
           </div>
         ) : (
-          <button
-            type="submit"
-            className="self-start rounded bg-neutral-900 px-4 py-1.5 text-sm text-white"
-          >
+          <button type="submit" className="btn btn-primary self-start px-4">
             Save
           </button>
         )}
         {message && (
           <p
             role={message.ok ? "status" : "alert"}
-            className={message.ok ? "text-sm text-emerald-800" : "text-sm text-red-700"}
+            className={message.ok ? "text-ok" : "text-danger"}
           >
             {message.text}
           </p>
@@ -297,14 +303,14 @@ function TestStatus({
 }) {
   if (error)
     return (
-      <p role="alert" className="text-sm text-red-700">
+      <p role="alert" className="text-danger">
         {error}
       </p>
     );
-  if (running) return <p className="text-sm text-neutral-500">Testing…</p>;
+  if (running) return <p className="text-ink-3">Testing…</p>;
   if (!result) return null;
   return (
-    <p role="status" className="text-sm text-green-700">
+    <p role="status" className="text-ok">
       Connected: {String(result.model)} answered in {String(result.latency_ms)} ms.
     </p>
   );

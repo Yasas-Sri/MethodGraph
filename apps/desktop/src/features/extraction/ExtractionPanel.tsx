@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Circle, CircleCheck, LoaderCircle } from "lucide-react";
 import type { ExtractionStarted, OpenProject, RunInfo } from "../../lib/backend/Backend";
 import { useBackend } from "../../lib/backend/backendContext";
 import { backendError } from "../../lib/backend/errors";
@@ -94,24 +95,35 @@ export function ExtractionPanel({
   return (
     <section
       aria-label="Extraction"
-      className="m-auto flex w-full max-w-md flex-col gap-3 p-6 text-sm"
+      className="mx-auto mt-[12vh] flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-sm"
     >
-      <h2 className="text-lg font-semibold">Extraction</h2>
+      <div>
+        <h2 className="text-[15px] font-semibold">Extraction</h2>
+        <p className="text-xs text-ink-3">
+          The model reads the paper in passages; every quote is checked against the text.
+        </p>
+      </div>
       {run && (
-        <ol className="space-y-1">
+        <ol className="space-y-0.5">
           {STAGES.map(([id, label], i) => {
             const state = stageState(i);
             const p = i === active && state === "running" ? job?.progress : null;
             return (
-              <li key={id} aria-label={`${label}: ${state}`} className="flex items-center gap-2">
-                <span
-                  className={`w-16 text-xs ${state === "done" ? "text-green-700" : state === "running" ? "text-blue-700" : "text-neutral-400"}`}
-                >
-                  {state}
-                </span>
-                <span className={state === "waiting" ? "text-neutral-500" : ""}>{label}</span>
+              <li
+                key={id}
+                aria-label={`${label}: ${state}`}
+                className={`flex h-7 items-center gap-2.5 rounded-md px-2 ${state === "running" ? "bg-subtle" : ""}`}
+              >
+                {state === "done" ? (
+                  <CircleCheck className="size-4 text-ok" aria-hidden />
+                ) : state === "running" ? (
+                  <LoaderCircle className="size-4 animate-spin text-accent" aria-hidden />
+                ) : (
+                  <Circle className="size-4 text-line-strong" aria-hidden />
+                )}
+                <span className={state === "waiting" ? "text-ink-3" : "font-medium"}>{label}</span>
                 {p?.total ? (
-                  <span className="ml-auto tabular-nums text-neutral-600">
+                  <span className="ml-auto text-xs text-ink-2 tabular-nums">
                     {p.current} / {p.total}
                   </span>
                 ) : null}
@@ -121,7 +133,7 @@ export function ExtractionPanel({
         </ol>
       )}
       {run && !summary && (
-        <p className="text-neutral-600">
+        <p className="text-xs text-ink-3 tabular-nums">
           Elapsed {clock(now - startedAt)}
           {status === "succeeded" && " · saving the graph…"}
         </p>
@@ -129,14 +141,14 @@ export function ExtractionPanel({
       {status === "running" && (
         <button
           type="button"
-          className="self-start rounded border px-3 py-1"
+          className="btn self-start"
           onClick={() => run && void backend.cancelJob(run.jobId)}
         >
           Cancel
         </button>
       )}
       {(error || stopped) && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error ??
             (status === "cancelled"
               ? "Extraction was cancelled."
@@ -145,10 +157,10 @@ export function ExtractionPanel({
       )}
       {stopped && (
         <div className="flex items-center gap-3">
-          <button type="button" className="rounded border px-3 py-1" onClick={() => void start()}>
+          <button type="button" className="btn" onClick={() => void start()}>
             Resume
           </button>
-          <span className="text-neutral-600">Answers already received come from the cache.</span>
+          <span className="text-ink-2">Answers already received come from the cache.</span>
         </div>
       )}
       {summary && <RunSummary summary={summary} onOpen={() => onOpen(summary.project)} />}
@@ -171,20 +183,16 @@ function RunSummary({ summary, onOpen }: { summary: Summary; onOpen: () => void 
     ["Failed batches", info.failed_batches?.length ?? 0],
   ];
   return (
-    <section aria-label="Extraction summary" className="space-y-3 border-t pt-3">
+    <section aria-label="Extraction summary" className="space-y-4 border-t border-line pt-4">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="text-neutral-600">{k}</dt>
+            <dt className="text-ink-3">{k}</dt>
             <dd className="tabular-nums">{v}</dd>
           </div>
         ))}
       </dl>
-      <button
-        type="button"
-        className="rounded bg-neutral-900 px-3 py-1.5 text-white"
-        onClick={onOpen}
-      >
+      <button type="button" className="btn btn-primary" onClick={onOpen}>
         Open in Review
       </button>
     </section>

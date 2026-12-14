@@ -81,19 +81,19 @@ export function ReviewQueue({
 
   if (rows.length === 0)
     return (
-      <section aria-label="Review queue" className="p-4 text-sm text-neutral-500">
+      <section aria-label="Review queue" className="p-4 text-ink-3">
         Nothing left to review.
       </section>
     );
 
   return (
-    <section aria-label="Review queue" className="text-sm">
-      <p className="border-b px-4 py-1.5 text-xs text-neutral-500">
+    <section aria-label="Review queue">
+      <p className="border-b px-4 py-1.5 text-xs text-ink-3">
         A accept · R reject · E edit · J next · K previous
       </p>
       {sections.map((s) => (
         <section key={s.title} aria-label={s.title} className="border-b px-2 py-1.5">
-          <h3 className="px-2 text-xs font-semibold text-neutral-600 uppercase">
+          <h3 className="eyebrow px-2 py-1">
             {s.title} ({s.rows.length})
           </h3>
           <ul>
@@ -101,7 +101,7 @@ export function ReviewQueue({
               <li
                 key={row.key}
                 aria-current={row === current}
-                className={`flex items-center gap-2 rounded px-2 py-1 ${row === current ? "bg-sky-50 ring-1 ring-sky-300" : ""}`}
+                className={`flex items-center gap-2 rounded px-2 py-1 ${row === current ? "bg-accent-soft ring-1 ring-accent/30" : ""}`}
               >
                 <button
                   type="button"
@@ -112,18 +112,14 @@ export function ReviewQueue({
                   }}
                 >
                   <span className="block truncate font-medium">{row.label}</span>
-                  <span className="block truncate text-xs text-neutral-500">{row.reason}</span>
+                  <span className="block truncate text-xs text-ink-3">{row.reason}</span>
                 </button>
-                <button
-                  type="button"
-                  className="rounded border px-1.5 text-xs"
-                  onClick={() => act("a", row)}
-                >
+                <button type="button" className="btn btn-sm" onClick={() => act("a", row)}>
                   {row.item.kind === "suggestion" ? "Add" : "Accept"}
                 </button>
                 <button
                   type="button"
-                  className="rounded border px-1.5 text-xs"
+                  className="btn btn-ghost btn-sm"
                   onClick={() => act("r", row)}
                 >
                   {row.item.kind === "suggestion" ? "Dismiss" : "Reject"}
@@ -131,7 +127,7 @@ export function ReviewQueue({
                 {row.item.kind !== "suggestion" && (
                   <button
                     type="button"
-                    className="rounded border px-1.5 text-xs"
+                    className="btn btn-ghost btn-sm"
                     onClick={() => act("e", row)}
                   >
                     Edit

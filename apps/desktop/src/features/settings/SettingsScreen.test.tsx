@@ -80,7 +80,7 @@ test("a remote URL needs a one-time confirmation and then shows the badge everyw
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("alertdialog")).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: "← Library" }));
+  fireEvent.click(screen.getByRole("button", { name: "Library" }));
   expect(await screen.findByText("Remote model: api.example.com")).toBeInTheDocument();
 });
 

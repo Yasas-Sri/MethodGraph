@@ -34,7 +34,7 @@ export function AttachPicker({
   return (
     <form
       aria-label="Attach evidence"
-      className="flex max-h-80 w-80 flex-col gap-2 rounded border bg-white p-2 text-sm shadow-lg"
+      className="flex max-h-80 w-80 flex-col gap-2 rounded border bg-surface p-2 shadow-lg"
       onSubmit={(e) => {
         e.preventDefault();
         if (shown[0]) onPick(shown[0].id);
@@ -46,7 +46,7 @@ export function AttachPicker({
         }
       }}
     >
-      <p className="line-clamp-2 text-xs text-neutral-600 italic">“{quote}”</p>
+      <p className="line-clamp-2 text-xs text-ink-2 italic">“{quote}”</p>
       <input
         autoFocus
         aria-label="Find node or edge"
@@ -60,17 +60,17 @@ export function AttachPicker({
           <li key={i.id}>
             <button
               type="button"
-              className="flex w-full items-baseline gap-2 rounded px-2 py-1 text-left hover:bg-neutral-100"
+              className="flex w-full items-baseline gap-2 rounded px-2 py-1 text-left hover:bg-subtle"
               onClick={() => onPick(i.id)}
             >
               <span className="min-w-0 flex-1 truncate">{i.label}</span>
-              <span className="text-xs text-neutral-500">{i.kind}</span>
+              <span className="text-xs text-ink-3">{i.kind}</span>
             </button>
           </li>
         ))}
-        {shown.length === 0 && <li className="px-2 py-1 text-neutral-500">No match.</li>}
+        {shown.length === 0 && <li className="px-2 py-1 text-ink-3">No match.</li>}
       </ul>
-      <button type="button" className="self-end rounded border px-2 py-0.5" onClick={onCancel}>
+      <button type="button" className="btn btn-ghost btn-sm self-end" onClick={onCancel}>
         Cancel
       </button>
     </form>

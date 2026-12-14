@@ -9,7 +9,7 @@ export function RemoteBadge() {
     <span
       role="status"
       title={`Paper text is sent to ${baseUrl} when extracting`}
-      className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900"
+      className="chip bg-warn-soft text-warn"
     >
       Remote model: {hostOf(baseUrl)}
     </span>

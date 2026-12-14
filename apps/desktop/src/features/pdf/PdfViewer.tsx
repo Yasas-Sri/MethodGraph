@@ -1,7 +1,7 @@
 // PDF panel (docs/ui-spec.md §5): continuous scroll, zoom, text layer, evidence highlighting,
 // and "Attach to…" for a text selection.
 
-import { Minus, Plus } from "lucide-react";
+import { FileText, Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EditOp } from "../../lib/backend/editOps";
 import type { Document } from "../../lib/types/generated/document";
@@ -126,8 +126,8 @@ export function PdfViewer({
     });
   }, [pdfJump, scale]);
 
-  if (error) return <p className="p-4 text-sm text-red-700">Could not open the PDF: {error}</p>;
-  if (!doc) return <p className="p-4 text-sm text-neutral-500">Loading PDF…</p>;
+  if (error) return <p className="p-4 text-danger">Could not open the PDF: {error}</p>;
+  if (!doc) return <p className="p-4 text-ink-3">Loading PDF…</p>;
 
   // ui-spec §5 Attach evidence: a selection within one page's text layer offers "Attach to…".
   const onMouseUp = () => {
@@ -194,31 +194,36 @@ export function PdfViewer({
 
   return (
     <div ref={wrapper} className="relative flex h-full flex-col">
-      <div className="flex items-center gap-1 border-b bg-white px-2 py-1 text-sm">
-        <span className="text-neutral-600">{doc.numPages} pages</span>
+      <div className="panel-bar h-9 gap-1 px-2">
+        <FileText className="ml-1 size-3.5 text-ink-3" aria-hidden />
+        <span className="text-xs text-ink-2">
+          {doc.numPages} {doc.numPages === 1 ? "page" : "pages"}
+        </span>
         <button
           type="button"
           aria-label="Zoom out"
-          className="ml-auto rounded p-1 hover:bg-neutral-100 disabled:opacity-40"
+          className="btn btn-ghost btn-sm btn-icon ml-auto"
           disabled={zoom === 0}
           onClick={() => setZoom((z) => z - 1)}
         >
-          <Minus className="size-4" />
+          <Minus />
         </button>
-        <span className="w-12 text-center tabular-nums">{Math.round(scale * 100)}%</span>
+        <span className="w-11 text-center text-xs text-ink-2 tabular-nums">
+          {Math.round(scale * 100)}%
+        </span>
         <button
           type="button"
           aria-label="Zoom in"
-          className="rounded p-1 hover:bg-neutral-100 disabled:opacity-40"
+          className="btn btn-ghost btn-sm btn-icon"
           disabled={zoom === ZOOMS.length - 1}
           onClick={() => setZoom((z) => z + 1)}
         >
-          <Plus className="size-4" />
+          <Plus />
         </button>
       </div>
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-auto bg-neutral-200 p-3"
+        className="min-h-0 flex-1 overflow-auto bg-[#e9e8e4] p-4"
         onMouseUp={onMouseUp}
         onScroll={() => setPending((p) => (p?.picking ? p : null))}
       >
@@ -245,7 +250,7 @@ export function PdfViewer({
           ) : (
             <button
               type="button"
-              className="rounded bg-neutral-900 px-2 py-1 text-xs text-white shadow"
+              className="btn btn-primary btn-sm shadow-md"
               onMouseDown={(e) => e.preventDefault()} // keep the text selected
               onClick={() => setPending({ ...pending, picking: true })}
             >
@@ -316,7 +321,7 @@ function PdfPage(props: {
   return (
     <div
       data-page={number}
-      className="relative mx-auto mb-3 bg-white shadow"
+      className="relative mx-auto mb-3 bg-surface shadow"
       style={
         size
           ? { width: size.width, height: size.height }
@@ -331,7 +336,7 @@ function PdfPage(props: {
             <button
               type="button"
               aria-label="Select the node this evidence belongs to"
-              className="absolute rounded-sm bg-sky-400/15 outline outline-sky-500/60"
+              className="absolute rounded-sm bg-accent/10 outline outline-accent/50"
               style={box(highlight.region)}
               onClick={onHighlightClick}
             />

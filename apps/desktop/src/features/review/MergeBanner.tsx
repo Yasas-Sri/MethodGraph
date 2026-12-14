@@ -27,12 +27,12 @@ export function MergeBanner({
     <section
       role="status"
       aria-label="Merge report"
-      className="border-b bg-sky-50 px-4 py-2 text-sm text-sky-950"
+      className="border-b border-line bg-accent-soft px-4 py-2 text-ink"
     >
       <div className="flex items-center gap-2">
         <strong>Re-extraction merged.</strong>
         <span>{PARTS.map(([k]) => `${report[k].length} ${k}`).join(" · ")}</span>
-        <button type="button" className="ml-auto text-xs hover:underline" onClick={onDismiss}>
+        <button type="button" className="btn btn-ghost btn-sm ml-auto" onClick={onDismiss}>
           Dismiss
         </button>
       </div>

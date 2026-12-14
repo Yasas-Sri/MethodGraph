@@ -6,15 +6,15 @@ import type { Issue } from "../../lib/backend/Backend";
 export function ValidationBar({ error, warnings }: { error: string | null; warnings: Issue[] }) {
   if (error) {
     return (
-      <p role="alert" className="border-t bg-red-50 px-3 py-1.5 text-sm text-red-800">
+      <p role="alert" className="border-t border-danger/20 bg-danger-soft px-3 py-1.5 text-danger">
         Not applied: {error}
       </p>
     );
   }
   if (warnings.length === 0) return null;
   return (
-    <details role="status" className="border-t bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
-      <summary className="cursor-pointer">
+    <details role="status" className="border-t border-warn/25 bg-warn-soft px-3 py-1.5 text-warn">
+      <summary className="cursor-pointer font-medium">
         {warnings.length} {warnings.length === 1 ? "warning" : "warnings"}
       </summary>
       <ul className="mt-1 max-h-32 space-y-0.5 overflow-auto">

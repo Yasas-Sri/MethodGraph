@@ -19,7 +19,7 @@ test("cards show title, authors, status and last opened", async () => {
   const card = await screen.findByRole("listitem", { name: /^HyRe:/ });
   expect(card).toHaveTextContent("Ada Example, Ben Sample");
   expect(card).toHaveTextContent("extracted");
-  expect(card).toHaveTextContent("never opened");
+  expect(card).toHaveTextContent(/never opened/i);
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
 });
 
