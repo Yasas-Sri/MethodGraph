@@ -1,0 +1,67 @@
+flowchart LR
+  subgraph stage_retrieval["Hybrid first-stage retrieval ★"]
+    direction LR
+    comp_bm25["BM25 sparse retriever"]
+    comp_dense_encoder["Dense bi-encoder"]
+    comp_faiss_index["FAISS passage index"]
+    comp_score_norm["Min-max score normalization"]
+    algo_score_fusion["Score fusion ★"]
+  end
+  subgraph stage_rerank["Listwise reranking ★"]
+    direction LR
+    model_reranker["Listwise cross-encoder reranker ★"]
+    algo_sliding_window["Sliding-window score averaging ★"]
+  end
+  subgraph stage_reading["Answer generation"]
+    direction LR
+    model_reader["Fusion-in-Decoder reader"]
+    output_answer["Short answer"]
+  end
+  subgraph stage_training["Training"]
+    direction LR
+    dataset_nq_train["Natural Questions (train split)"]
+    algo_hard_negatives["BM25 hard-negative mining"]
+    training_dense["Dense encoder fine-tuning"]
+    training_reranker["Reranker training"]
+    objective_listwise["Listwise softmax loss"]
+    optimizer_adamw["AdamW"]
+  end
+  subgraph stage_eval["Evaluation"]
+    direction LR
+    metric_recall["Recall@20 / Recall@100"]
+    metric_em["Exact match (EM)"]
+    baseline_bm25["BM25 alone"]
+    baseline_dpr["DPR retriever alone"]
+    baseline_monobert["Pointwise monoBERT reranker"]
+  end
+  dataset_wikipedia["Wikipedia corpus"]
+  prep_passage_split["Passage splitting"]
+  dataset_nq_test["Natural Questions (test set)"]
+  dataset_wikipedia -->|"articles"| prep_passage_split
+  prep_passage_split -.->|"100-word passages"| comp_bm25
+  prep_passage_split -.->|"100-word passages"| comp_dense_encoder
+  comp_dense_encoder -->|"passage vectors"| comp_faiss_index
+  comp_bm25 -->|"BM25 scores (top 1000)"| comp_score_norm
+  comp_faiss_index -.->|"dense scores (top 1000)"| comp_score_norm
+  comp_score_norm -->|"normalized scores"| algo_score_fusion
+  algo_score_fusion -->|"top-100 passages"| model_reranker
+  model_reranker -->|"window scores"| algo_sliding_window
+  algo_sliding_window -->|"top-20 passages"| model_reader
+  model_reader -->|"short answer"| output_answer
+  stage_retrieval -->|"top-100 passages"| stage_rerank
+  stage_rerank -->|"top-20 passages"| stage_reading
+  comp_dense_encoder -->|"trained with"| training_dense
+  model_reranker -->|"trained with"| training_reranker
+  training_reranker -->|"trained with: listwise softmax loss"| objective_listwise
+  training_dense -->|"configured by"| optimizer_adamw
+  training_reranker -->|"configured by"| optimizer_adamw
+  dataset_nq_train -->|"training questions"| training_dense
+  dataset_nq_train -->|"training questions"| training_reranker
+  comp_bm25 -->|"BM25 results"| algo_hard_negatives
+  algo_hard_negatives -->|"hard negatives"| training_dense
+  stage_retrieval -->|"evaluated by"| metric_recall
+  output_answer -->|"evaluated by"| metric_em
+  dataset_nq_test -->|"test questions"| stage_eval
+  stage_retrieval -->|"compared against"| baseline_bm25
+  stage_retrieval -->|"compared against"| baseline_dpr
+  stage_rerank -->|"compared against"| baseline_monobert

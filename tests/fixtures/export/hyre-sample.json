@@ -1,0 +1,2177 @@
+{
+  "schema_version": "1.0",
+  "graph_id": "graph_hyre_sample",
+  "paper": {
+    "paper_id": "paper_hyre_sample",
+    "title": "HyRe: Hybrid Sparse-Dense Retrieval with Listwise Reranking for Open-Domain Question Answering",
+    "authors": [
+      "Ada Example",
+      "Ben Sample"
+    ],
+    "year": 2026,
+    "arxiv_id": null,
+    "doi": null,
+    "source_sha256": "55cc495468382398706c84e77a7ce6e46c775191792aa39371795d6ef8fc8e47",
+    "document_id": "doc_hyre_sample"
+  },
+  "nodes": [
+    {
+      "id": "stage_retrieval",
+      "type": "stage",
+      "name": "Hybrid first-stage retrieval",
+      "aliases": [],
+      "description": "Selects the top 100 candidate passages by fusing sparse and dense scores.",
+      "parent_id": null,
+      "contribution": "novel",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "question",
+        "passages"
+      ],
+      "outputs": [
+        "top-100 passages"
+      ],
+      "attributes": [
+        {
+          "key": "candidates_kept",
+          "value": 100,
+          "unit": "passages",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_01"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_01",
+        "ev_09"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "stage_rerank",
+      "type": "stage",
+      "name": "Listwise reranking",
+      "aliases": [],
+      "description": "Reorders the 100 candidates jointly and keeps the top 20.",
+      "parent_id": null,
+      "contribution": "novel",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "question",
+        "top-100 passages"
+      ],
+      "outputs": [
+        "top-20 passages"
+      ],
+      "attributes": [
+        {
+          "key": "candidates_kept",
+          "value": 20,
+          "unit": "passages",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_13"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_13",
+        "ev_09"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "stage_reading",
+      "type": "stage",
+      "name": "Answer generation",
+      "aliases": [],
+      "description": "A reader model generates the answer from the reranked passages.",
+      "parent_id": null,
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "question",
+        "top-20 passages"
+      ],
+      "outputs": [
+        "answer"
+      ],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_14"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "stage_training",
+      "type": "stage",
+      "name": "Training",
+      "aliases": [],
+      "description": "Fine-tunes the dense encoder and trains the reranker on Natural Questions.",
+      "parent_id": null,
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "training",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "stage_eval",
+      "type": "stage",
+      "name": "Evaluation",
+      "aliases": [],
+      "description": "Retrieval and end-to-end evaluation on the Natural Questions test set.",
+      "parent_id": null,
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_23"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "dataset_wikipedia",
+      "type": "dataset",
+      "name": "Wikipedia corpus",
+      "aliases": [],
+      "description": "Retrieval corpus.",
+      "parent_id": null,
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "both",
+      "inputs": [],
+      "outputs": [
+        "articles"
+      ],
+      "attributes": [],
+      "notation": [],
+      "missing": [
+        {
+          "field": "version",
+          "note": "Wikipedia dump date is not stated."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_01"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "prep_passage_split",
+      "type": "preprocessing",
+      "name": "Passage splitting",
+      "aliases": [],
+      "description": "Splits each article into fixed-length passages.",
+      "parent_id": null,
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "both",
+      "inputs": [
+        "articles"
+      ],
+      "outputs": [
+        "passages"
+      ],
+      "attributes": [
+        {
+          "key": "passage_length",
+          "value": 100,
+          "unit": "words",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_02"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_02"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "comp_bm25",
+      "type": "component",
+      "name": "BM25 sparse retriever",
+      "aliases": [],
+      "description": "Lexical retriever.",
+      "parent_id": "stage_retrieval",
+      "contribution": "reused",
+      "reused_from": "Robertson and Zaragoza, 2009",
+      "phase": "both",
+      "inputs": [
+        "question",
+        "passages"
+      ],
+      "outputs": [
+        "BM25 scores"
+      ],
+      "attributes": [
+        {
+          "key": "implementation",
+          "value": "Pyserini (default parameters)",
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_03"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [
+        {
+          "field": "k1, b",
+          "note": "Says 'default Pyserini parameters' without giving values."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_03"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "comp_dense_encoder",
+      "type": "model",
+      "name": "Dense bi-encoder",
+      "aliases": [
+        "dense encoder"
+      ],
+      "description": "Maps questions and passages to vectors; initialised from DPR and fine-tuned.",
+      "parent_id": "stage_retrieval",
+      "contribution": "reused",
+      "reused_from": "Karpukhin et al., 2020",
+      "phase": "both",
+      "inputs": [
+        "question",
+        "passages"
+      ],
+      "outputs": [
+        "768-d vectors"
+      ],
+      "attributes": [
+        {
+          "key": "embedding_dim",
+          "value": 768,
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_04"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_04",
+        "ev_16"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "comp_faiss_index",
+      "type": "component",
+      "name": "FAISS passage index",
+      "aliases": [],
+      "description": "Stores passage vectors for nearest-neighbour search.",
+      "parent_id": "stage_retrieval",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "768-d passage vectors"
+      ],
+      "outputs": [
+        "dense scores"
+      ],
+      "attributes": [],
+      "notation": [],
+      "missing": [
+        {
+          "field": "index type",
+          "note": "FAISS index type (flat, IVF, HNSW) is not stated."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_05"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "comp_score_norm",
+      "type": "preprocessing",
+      "name": "Min-max score normalization",
+      "aliases": [],
+      "description": "Normalizes each retriever's scores over its top 1000 results.",
+      "parent_id": "stage_retrieval",
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "BM25 scores",
+        "dense scores"
+      ],
+      "outputs": [
+        "normalized scores"
+      ],
+      "attributes": [
+        {
+          "key": "normalization_depth",
+          "value": 1000,
+          "unit": "results",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_06"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_06"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "algo_score_fusion",
+      "type": "algorithm",
+      "name": "Score fusion",
+      "aliases": [],
+      "description": "Weighted sum of normalized sparse and dense scores (Eq. 1).",
+      "parent_id": "stage_retrieval",
+      "contribution": "novel",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "normalized scores"
+      ],
+      "outputs": [
+        "fused score s(q, d)"
+      ],
+      "attributes": [
+        {
+          "key": "lambda",
+          "value": 0.3,
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_07"
+          ]
+        }
+      ],
+      "notation": [
+        {
+          "symbol": "\\lambda",
+          "meaning": "weight on the BM25 score, tuned on the development set",
+          "evidence_ids": [
+            "ev_07"
+          ]
+        },
+        {
+          "symbol": "s(q, d)",
+          "meaning": "fused relevance score of passage d for question q",
+          "evidence_ids": [
+            "ev_08"
+          ]
+        }
+      ],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_08",
+        "ev_07",
+        "ev_09"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "model_reranker",
+      "type": "model",
+      "name": "Listwise cross-encoder reranker",
+      "aliases": [],
+      "description": "Scores a window of 20 passages jointly with the question.",
+      "parent_id": "stage_rerank",
+      "contribution": "novel",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "question",
+        "20-passage window"
+      ],
+      "outputs": [
+        "relevance score per passage"
+      ],
+      "attributes": [
+        {
+          "key": "window_size",
+          "value": 20,
+          "unit": "passages",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_10"
+          ]
+        },
+        {
+          "key": "parameters",
+          "value": "330M",
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_12"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [
+        {
+          "field": "base encoder",
+          "note": "The 330M-parameter encoder is not named."
+        },
+        {
+          "field": "max input length",
+          "note": "Input truncation length for 21 concatenated texts is not stated."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_10",
+        "ev_12"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "algo_sliding_window",
+      "type": "algorithm",
+      "name": "Sliding-window score averaging",
+      "aliases": [],
+      "description": "Slides the window over 100 candidates and averages overlapping scores.",
+      "parent_id": "stage_rerank",
+      "contribution": "novel",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "relevance scores per window"
+      ],
+      "outputs": [
+        "top-20 passages"
+      ],
+      "attributes": [
+        {
+          "key": "stride",
+          "value": 10,
+          "unit": "passages",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_11"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_11"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "model_reader",
+      "type": "model",
+      "name": "Fusion-in-Decoder reader",
+      "aliases": [],
+      "description": "Encodes each passage with the question and decodes a short answer.",
+      "parent_id": "stage_reading",
+      "contribution": "reused",
+      "reused_from": "Izacard and Grave, 2021",
+      "phase": "inference",
+      "inputs": [
+        "question",
+        "top-20 passages"
+      ],
+      "outputs": [
+        "answer"
+      ],
+      "attributes": [
+        {
+          "key": "passages_read",
+          "value": 20,
+          "unit": "passages",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_14"
+          ]
+        },
+        {
+          "key": "fine_tuned",
+          "value": false,
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_15"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [
+        {
+          "field": "checkpoint",
+          "note": "Which released checkpoint (size, training data) is not stated."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_14",
+        "ev_15"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "output_answer",
+      "type": "output",
+      "name": "Short answer",
+      "aliases": [],
+      "description": "Generated answer string.",
+      "parent_id": "stage_reading",
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [
+        "answer"
+      ],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_14"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "dataset_nq_train",
+      "type": "dataset",
+      "name": "Natural Questions (train split)",
+      "aliases": [],
+      "description": "Training questions for the dense encoder and reranker.",
+      "parent_id": "stage_training",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "training",
+      "inputs": [],
+      "outputs": [
+        "training questions"
+      ],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "algo_hard_negatives",
+      "type": "algorithm",
+      "name": "BM25 hard-negative mining",
+      "aliases": [],
+      "description": "Uses BM25 results as hard negatives for the dense encoder.",
+      "parent_id": "stage_training",
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "training",
+      "inputs": [
+        "BM25 results"
+      ],
+      "outputs": [
+        "hard negatives"
+      ],
+      "attributes": [],
+      "notation": [],
+      "missing": [
+        {
+          "field": "negatives per question",
+          "note": "Number of hard negatives per question is not stated."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_17"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "training_dense",
+      "type": "training",
+      "name": "Dense encoder fine-tuning",
+      "aliases": [],
+      "description": "Fine-tunes the DPR-initialised encoder.",
+      "parent_id": "stage_training",
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "training",
+      "inputs": [
+        "training questions",
+        "hard negatives"
+      ],
+      "outputs": [],
+      "attributes": [
+        {
+          "key": "learning_rate",
+          "value": "2e-5",
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_21"
+          ]
+        },
+        {
+          "key": "batch_size",
+          "value": 128,
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_21"
+          ]
+        },
+        {
+          "key": "epochs",
+          "value": 40,
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_21"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [
+        {
+          "field": "loss",
+          "note": "Training objective for the dense encoder is not stated."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16",
+        "ev_21"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "training_reranker",
+      "type": "training",
+      "name": "Reranker training",
+      "aliases": [],
+      "description": "Trains the listwise reranker with a softmax loss.",
+      "parent_id": "stage_training",
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "training",
+      "inputs": [
+        "training questions"
+      ],
+      "outputs": [],
+      "attributes": [
+        {
+          "key": "learning_rate",
+          "value": "1e-5",
+          "unit": null,
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_22"
+          ]
+        },
+        {
+          "key": "warmup_steps",
+          "value": 1000,
+          "unit": "steps",
+          "provenance": "explicit",
+          "evidence_ids": [
+            "ev_22"
+          ]
+        }
+      ],
+      "notation": [],
+      "missing": [
+        {
+          "field": "batch_size",
+          "note": "Not stated for the reranker."
+        },
+        {
+          "field": "training length",
+          "note": "Epochs or steps not stated for the reranker."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16",
+        "ev_18",
+        "ev_22"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "objective_listwise",
+      "type": "objective",
+      "name": "Listwise softmax loss",
+      "aliases": [],
+      "description": "Cross-entropy over a window, with the gold passage as target (Eq. 2).",
+      "parent_id": "stage_training",
+      "contribution": "unknown",
+      "reused_from": null,
+      "phase": "training",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [
+        {
+          "symbol": "\\tau",
+          "meaning": "temperature",
+          "evidence_ids": [
+            "ev_18"
+          ]
+        },
+        {
+          "symbol": "p^{+}",
+          "meaning": "gold passage within the window",
+          "evidence_ids": [
+            "ev_18"
+          ]
+        },
+        {
+          "symbol": "r(q, p)",
+          "meaning": "reranker relevance score",
+          "evidence_ids": [
+            "ev_19"
+          ]
+        }
+      ],
+      "missing": [
+        {
+          "field": "tau value",
+          "note": "The temperature value is not stated."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_18",
+        "ev_19"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "optimizer_adamw",
+      "type": "optimizer",
+      "name": "AdamW",
+      "aliases": [],
+      "description": "Optimizer for both models.",
+      "parent_id": "stage_training",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "training",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_20"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "dataset_nq_test",
+      "type": "dataset",
+      "name": "Natural Questions (test set)",
+      "aliases": [],
+      "description": "Evaluation questions.",
+      "parent_id": null,
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_23"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "metric_recall",
+      "type": "metric",
+      "name": "Recall@20 / Recall@100",
+      "aliases": [],
+      "description": "Retrieval quality.",
+      "parent_id": "stage_eval",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_24"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "metric_em",
+      "type": "metric",
+      "name": "Exact match (EM)",
+      "aliases": [],
+      "description": "End-to-end answer quality.",
+      "parent_id": "stage_eval",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_24"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "baseline_bm25",
+      "type": "baseline",
+      "name": "BM25 alone",
+      "aliases": [],
+      "description": "Sparse-only retrieval baseline.",
+      "parent_id": "stage_eval",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_25"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "baseline_dpr",
+      "type": "baseline",
+      "name": "DPR retriever alone",
+      "aliases": [],
+      "description": "Dense-only retrieval baseline.",
+      "parent_id": "stage_eval",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_25"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "baseline_monobert",
+      "type": "baseline",
+      "name": "Pointwise monoBERT reranker",
+      "aliases": [],
+      "description": "Pointwise reranker on the same hybrid candidates.",
+      "parent_id": "stage_eval",
+      "contribution": "reused",
+      "reused_from": null,
+      "phase": "inference",
+      "inputs": [],
+      "outputs": [],
+      "attributes": [],
+      "notation": [],
+      "missing": [
+        {
+          "field": "citation",
+          "note": "No citation given for monoBERT."
+        }
+      ],
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_25"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_01",
+      "source": "dataset_wikipedia",
+      "target": "prep_passage_split",
+      "type": "data_flow",
+      "label": "articles",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_02"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_02",
+      "source": "prep_passage_split",
+      "target": "comp_bm25",
+      "type": "data_flow",
+      "label": "100-word passages",
+      "provenance": "inferred",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_02",
+        "ev_03"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_03",
+      "source": "prep_passage_split",
+      "target": "comp_dense_encoder",
+      "type": "data_flow",
+      "label": "100-word passages",
+      "provenance": "inferred",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_02",
+        "ev_04"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_04",
+      "source": "comp_dense_encoder",
+      "target": "comp_faiss_index",
+      "type": "data_flow",
+      "label": "passage vectors",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_05"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_05",
+      "source": "comp_bm25",
+      "target": "comp_score_norm",
+      "type": "data_flow",
+      "label": "BM25 scores (top 1000)",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_06"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_06",
+      "source": "comp_faiss_index",
+      "target": "comp_score_norm",
+      "type": "data_flow",
+      "label": "dense scores (top 1000)",
+      "provenance": "inferred",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_06"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_07",
+      "source": "comp_score_norm",
+      "target": "algo_score_fusion",
+      "type": "data_flow",
+      "label": "normalized scores",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_06",
+        "ev_26"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_08",
+      "source": "algo_score_fusion",
+      "target": "model_reranker",
+      "type": "data_flow",
+      "label": "top-100 passages",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_26",
+        "ev_01"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_09",
+      "source": "model_reranker",
+      "target": "algo_sliding_window",
+      "type": "data_flow",
+      "label": "window scores",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_11"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_10",
+      "source": "algo_sliding_window",
+      "target": "model_reader",
+      "type": "data_flow",
+      "label": "top-20 passages",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_26",
+        "ev_14"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_11",
+      "source": "model_reader",
+      "target": "output_answer",
+      "type": "data_flow",
+      "label": "short answer",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_14"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_12",
+      "source": "stage_retrieval",
+      "target": "stage_rerank",
+      "type": "data_flow",
+      "label": "top-100 passages",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_26"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_13",
+      "source": "stage_rerank",
+      "target": "stage_reading",
+      "type": "data_flow",
+      "label": "top-20 passages",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_26"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_14",
+      "source": "comp_dense_encoder",
+      "target": "training_dense",
+      "type": "trained_with",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_15",
+      "source": "model_reranker",
+      "target": "training_reranker",
+      "type": "trained_with",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16",
+        "ev_18"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_16",
+      "source": "training_reranker",
+      "target": "objective_listwise",
+      "type": "trained_with",
+      "label": "listwise softmax loss",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_18"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_17",
+      "source": "training_dense",
+      "target": "optimizer_adamw",
+      "type": "configured_by",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_20"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_18",
+      "source": "training_reranker",
+      "target": "optimizer_adamw",
+      "type": "configured_by",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_20"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_19",
+      "source": "dataset_nq_train",
+      "target": "training_dense",
+      "type": "data_flow",
+      "label": "training questions",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_20",
+      "source": "dataset_nq_train",
+      "target": "training_reranker",
+      "type": "data_flow",
+      "label": "training questions",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_16"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_21",
+      "source": "comp_bm25",
+      "target": "algo_hard_negatives",
+      "type": "data_flow",
+      "label": "BM25 results",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_17"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_22",
+      "source": "algo_hard_negatives",
+      "target": "training_dense",
+      "type": "data_flow",
+      "label": "hard negatives",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_17"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_23",
+      "source": "stage_retrieval",
+      "target": "metric_recall",
+      "type": "evaluated_by",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_24"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_24",
+      "source": "output_answer",
+      "target": "metric_em",
+      "type": "evaluated_by",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_24"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_25",
+      "source": "dataset_nq_test",
+      "target": "stage_eval",
+      "type": "data_flow",
+      "label": "test questions",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_23"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_26",
+      "source": "stage_retrieval",
+      "target": "baseline_bm25",
+      "type": "compared_against",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_25"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_27",
+      "source": "stage_retrieval",
+      "target": "baseline_dpr",
+      "type": "compared_against",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_25"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    },
+    {
+      "id": "e_28",
+      "source": "stage_rerank",
+      "target": "baseline_monobert",
+      "type": "compared_against",
+      "label": "",
+      "provenance": "explicit",
+      "confidence": null,
+      "review_status": "accepted",
+      "evidence_ids": [
+        "ev_25"
+      ],
+      "extraction_run_id": null,
+      "user_note": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_01",
+      "kind": "text",
+      "block_id": "b_2_1_1",
+      "quote": "a hybrid retriever selects the top 100 passages from the Wikipedia corpus",
+      "page": 1,
+      "section": "2.1 Overview",
+      "char_start": 49,
+      "char_end": 122,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 387.75,
+        "x1": 524.85,
+        "y1": 428.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_02",
+      "kind": "text",
+      "block_id": "b_2_2_1",
+      "quote": "We split each Wikipedia article into passages of 100 words.",
+      "page": 1,
+      "section": "2.2 Hybrid First-Stage Retrieval",
+      "char_start": 0,
+      "char_end": 59,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 489.25,
+        "x1": 523.76,
+        "y1": 543.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_03",
+      "kind": "text",
+      "block_id": "b_2_2_1",
+      "quote": "For sparse retrieval we use BM25 (Robertson and Zaragoza, 2009) with default Pyserini parameters.",
+      "page": 1,
+      "section": "2.2 Hybrid First-Stage Retrieval",
+      "char_start": 60,
+      "char_end": 157,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 489.25,
+        "x1": 523.76,
+        "y1": 543.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_04",
+      "kind": "text",
+      "block_id": "b_2_2_1",
+      "quote": "a bi-encoder initialised from the DPR question and context encoders (Karpukhin et al., 2020), which maps questions and passages to 768-dimensional vectors",
+      "page": 1,
+      "section": "2.2 Hybrid First-Stage Retrieval",
+      "char_start": 185,
+      "char_end": 339,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 489.25,
+        "x1": 523.76,
+        "y1": 543.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_05",
+      "kind": "text",
+      "block_id": "b_2_2_1",
+      "quote": "passage vectors are indexed with FAISS",
+      "page": 1,
+      "section": "2.2 Hybrid First-Stage Retrieval",
+      "char_start": 341,
+      "char_end": 379,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 489.25,
+        "x1": 523.76,
+        "y1": 543.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_06",
+      "kind": "text",
+      "block_id": "b_2_2_2",
+      "quote": "we min-max normalize each score over the top 1000 results of its retriever before fusion",
+      "page": 1,
+      "section": "2.2 Hybrid First-Stage Retrieval",
+      "char_start": 44,
+      "char_end": 132,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 549.25,
+        "x1": 530.4,
+        "y1": 589.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_07",
+      "kind": "text",
+      "block_id": "b_2_2_2",
+      "quote": "where lambda is tuned on the development set and set to 0.3",
+      "page": 1,
+      "section": "2.2 Hybrid First-Stage Retrieval",
+      "char_start": 180,
+      "char_end": 239,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 549.25,
+        "x1": 530.4,
+        "y1": 589.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_08",
+      "kind": "equation",
+      "block_id": "b_eq_1",
+      "quote": "s(q, d) = lambda * s_bm25(q, d) + (1 - lambda) * s_dense(q, d)",
+      "page": 1,
+      "section": "2.2 Hybrid First-Stage Retrieval",
+      "char_start": 0,
+      "char_end": 62,
+      "bbox": {
+        "page": 1,
+        "x0": 127.8,
+        "y0": 597.11,
+        "x1": 484.2,
+        "y1": 608.35
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_09",
+      "kind": "text",
+      "block_id": "b_1_1",
+      "quote": "a score-level fusion of the two retrievers with a single tuned weight, and a listwise reranker that scores all candidates jointly",
+      "page": 1,
+      "section": "1 Introduction",
+      "char_start": 313,
+      "char_end": 442,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 257.25,
+        "x1": 533.17,
+        "y1": 324.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_10",
+      "kind": "text",
+      "block_id": "b_2_3_1",
+      "quote": "concatenates the question with a window of 20 candidate passages and outputs a relevance score for every passage in the window",
+      "page": 1,
+      "section": "2.3 Listwise Reranking",
+      "char_start": 127,
+      "char_end": 253,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 642.25,
+        "x1": 532.1,
+        "y1": 709.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_11",
+      "kind": "text",
+      "block_id": "b_2_3_1",
+      "quote": "We slide the window over the 100 candidates with a stride of 10 and average the scores of passages that appear in more than one window.",
+      "page": 1,
+      "section": "2.3 Listwise Reranking",
+      "char_start": 255,
+      "char_end": 390,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 642.25,
+        "x1": 532.1,
+        "y1": 709.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_12",
+      "kind": "text",
+      "block_id": "b_2_3_1",
+      "quote": "The reranker is a cross-encoder built on a 330M-parameter encoder.",
+      "page": 1,
+      "section": "2.3 Listwise Reranking",
+      "char_start": 391,
+      "char_end": 457,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 642.25,
+        "x1": 532.1,
+        "y1": 709.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_13",
+      "kind": "text",
+      "block_id": "b_2_1_1",
+      "quote": "a listwise reranker reorders these candidates and keeps the top 20",
+      "page": 1,
+      "section": "2.1 Overview",
+      "char_start": 132,
+      "char_end": 198,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 387.75,
+        "x1": 524.85,
+        "y1": 428.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_14",
+      "kind": "text",
+      "block_id": "b_2_4_1",
+      "quote": "The reader is a Fusion-in-Decoder model (Izacard and Grave, 2021) that encodes each of the top 20 passages together with the question and decodes a short answer.",
+      "page": 2,
+      "section": "2.4 Answer Generation",
+      "char_start": 0,
+      "char_end": 161,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 102.25,
+        "x1": 531.56,
+        "y1": 142.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_15",
+      "kind": "text",
+      "block_id": "b_2_4_1",
+      "quote": "We use the publicly released reader checkpoint without further training.",
+      "page": 2,
+      "section": "2.4 Answer Generation",
+      "char_start": 162,
+      "char_end": 234,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 102.25,
+        "x1": 531.56,
+        "y1": 142.99
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_16",
+      "kind": "text",
+      "block_id": "b_3_1",
+      "quote": "We fine-tune the dense encoder and train the reranker on the Natural Questions training split.",
+      "page": 2,
+      "section": "3 Training",
+      "char_start": 0,
+      "char_end": 94,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 180.75,
+        "x1": 534.0,
+        "y1": 221.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_17",
+      "kind": "text",
+      "block_id": "b_3_1",
+      "quote": "Hard negatives for the dense encoder are mined from BM25.",
+      "page": 2,
+      "section": "3 Training",
+      "char_start": 95,
+      "char_end": 152,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 180.75,
+        "x1": 534.0,
+        "y1": 221.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_18",
+      "kind": "text",
+      "block_id": "b_3_1",
+      "quote": "The reranker is trained with the listwise softmax loss in Equation 2, where tau is a temperature and P+ is the gold passage within the window.",
+      "page": 2,
+      "section": "3 Training",
+      "char_start": 153,
+      "char_end": 295,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 180.75,
+        "x1": 534.0,
+        "y1": 221.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_19",
+      "kind": "equation",
+      "block_id": "b_eq_2",
+      "quote": "L = - log ( exp(r(q, p+) / tau) / sum_j exp(r(q, p_j) / tau) )",
+      "page": 2,
+      "section": "3 Training",
+      "char_start": 0,
+      "char_end": 62,
+      "bbox": {
+        "page": 2,
+        "x0": 127.8,
+        "y0": 228.61,
+        "x1": 484.2,
+        "y1": 239.85
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_20",
+      "kind": "text",
+      "block_id": "b_3_2",
+      "quote": "Both models are optimized with AdamW.",
+      "page": 2,
+      "section": "3 Training",
+      "char_start": 0,
+      "char_end": 37,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 248.75,
+        "x1": 526.55,
+        "y1": 289.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_21",
+      "kind": "text",
+      "block_id": "b_3_2",
+      "quote": "The dense encoder uses a learning rate of 2e-5 and a batch size of 128 for 40 epochs.",
+      "page": 2,
+      "section": "3 Training",
+      "char_start": 38,
+      "char_end": 123,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 248.75,
+        "x1": 526.55,
+        "y1": 289.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_22",
+      "kind": "text",
+      "block_id": "b_3_2",
+      "quote": "The reranker uses a learning rate of 1e-5 with linear warmup over the first 1000 steps.",
+      "page": 2,
+      "section": "3 Training",
+      "char_start": 124,
+      "char_end": 211,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 248.75,
+        "x1": 526.55,
+        "y1": 289.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_23",
+      "kind": "text",
+      "block_id": "b_4_1",
+      "quote": "We evaluate on the Natural Questions test set.",
+      "page": 2,
+      "section": "4 Experiments",
+      "char_start": 0,
+      "char_end": 46,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 327.25,
+        "x1": 529.42,
+        "y1": 381.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_24",
+      "kind": "text",
+      "block_id": "b_4_1",
+      "quote": "Retrieval quality is measured with Recall@20 and Recall@100, and end-to-end quality with exact match (EM).",
+      "page": 2,
+      "section": "4 Experiments",
+      "char_start": 47,
+      "char_end": 153,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 327.25,
+        "x1": 529.42,
+        "y1": 381.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_25",
+      "kind": "text",
+      "block_id": "b_4_1",
+      "quote": "We compare HyRe with BM25 alone, with the DPR retriever alone, and with a pointwise monoBERT reranker applied to the same hybrid candidates.",
+      "page": 2,
+      "section": "4 Experiments",
+      "char_start": 154,
+      "char_end": 294,
+      "bbox": {
+        "page": 2,
+        "x0": 78.0,
+        "y0": 327.25,
+        "x1": 529.42,
+        "y1": 381.49
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_26",
+      "kind": "caption",
+      "block_id": "b_fig_1",
+      "quote": "their normalized scores are fused, the top 100 passages are reranked jointly, and the top 20 are passed to the reader",
+      "page": 1,
+      "section": "2.1 Overview",
+      "char_start": 77,
+      "char_end": 194,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 434.37,
+        "x1": 529.71,
+        "y1": 458.56
+      },
+      "verification": "exact"
+    },
+    {
+      "id": "ev_27",
+      "kind": "text",
+      "block_id": "b_abs_1",
+      "quote": "We release code and trained checkpoints.",
+      "page": 1,
+      "section": "Abstract",
+      "char_start": 281,
+      "char_end": 321,
+      "bbox": {
+        "page": 1,
+        "x0": 78.0,
+        "y0": 165.25,
+        "x1": 519.41,
+        "y1": 219.49
+      },
+      "verification": "exact"
+    }
+  ],
+  "reproducibility": [
+    {
+      "key": "datasets",
+      "label": null,
+      "status": "found",
+      "value": "Wikipedia (retrieval corpus); Natural Questions train and test",
+      "node_ids": [
+        "dataset_wikipedia",
+        "dataset_nq_train",
+        "dataset_nq_test"
+      ],
+      "evidence_ids": [
+        "ev_02",
+        "ev_16",
+        "ev_23"
+      ]
+    },
+    {
+      "key": "dataset_splits",
+      "label": null,
+      "status": "partial",
+      "value": "NQ train for training, NQ test for evaluation; a development set is used to tune lambda but its source is not stated",
+      "node_ids": [],
+      "evidence_ids": [
+        "ev_16",
+        "ev_23",
+        "ev_07"
+      ]
+    },
+    {
+      "key": "preprocessing",
+      "label": null,
+      "status": "found",
+      "value": "100-word passages; min-max score normalization over each retriever's top 1000",
+      "node_ids": [
+        "prep_passage_split",
+        "comp_score_norm"
+      ],
+      "evidence_ids": [
+        "ev_02",
+        "ev_06"
+      ]
+    },
+    {
+      "key": "model_architecture",
+      "label": null,
+      "status": "partial",
+      "value": "DPR bi-encoder; listwise cross-encoder on an unnamed 330M encoder; Fusion-in-Decoder reader",
+      "node_ids": [
+        "comp_dense_encoder",
+        "model_reranker",
+        "model_reader"
+      ],
+      "evidence_ids": [
+        "ev_04",
+        "ev_12",
+        "ev_14"
+      ]
+    },
+    {
+      "key": "model_size",
+      "label": null,
+      "status": "partial",
+      "value": "Reranker 330M parameters; other model sizes not stated",
+      "node_ids": [
+        "model_reranker"
+      ],
+      "evidence_ids": [
+        "ev_12"
+      ]
+    },
+    {
+      "key": "objective",
+      "label": null,
+      "status": "partial",
+      "value": "Reranker: listwise softmax loss (Eq. 2); dense encoder objective not stated",
+      "node_ids": [
+        "objective_listwise"
+      ],
+      "evidence_ids": [
+        "ev_18",
+        "ev_19"
+      ]
+    },
+    {
+      "key": "optimizer",
+      "label": null,
+      "status": "found",
+      "value": "AdamW for both models",
+      "node_ids": [
+        "optimizer_adamw"
+      ],
+      "evidence_ids": [
+        "ev_20"
+      ]
+    },
+    {
+      "key": "learning_rate",
+      "label": null,
+      "status": "found",
+      "value": "Dense encoder 2e-5; reranker 1e-5",
+      "node_ids": [],
+      "evidence_ids": [
+        "ev_21",
+        "ev_22"
+      ]
+    },
+    {
+      "key": "lr_schedule",
+      "label": null,
+      "status": "partial",
+      "value": "Reranker: linear warmup over 1000 steps; schedule after warmup and dense-encoder schedule not stated",
+      "node_ids": [],
+      "evidence_ids": [
+        "ev_22"
+      ]
+    },
+    {
+      "key": "batch_size",
+      "label": null,
+      "status": "partial",
+      "value": "Dense encoder 128; reranker not stated",
+      "node_ids": [],
+      "evidence_ids": [
+        "ev_21"
+      ]
+    },
+    {
+      "key": "training_steps_or_epochs",
+      "label": null,
+      "status": "partial",
+      "value": "Dense encoder 40 epochs; reranker not stated",
+      "node_ids": [],
+      "evidence_ids": [
+        "ev_21"
+      ]
+    },
+    {
+      "key": "stopping_criterion",
+      "label": null,
+      "status": "not_found",
+      "value": null,
+      "node_ids": [],
+      "evidence_ids": []
+    },
+    {
+      "key": "random_seeds",
+      "label": null,
+      "status": "not_found",
+      "value": null,
+      "node_ids": [],
+      "evidence_ids": []
+    },
+    {
+      "key": "hardware",
+      "label": null,
+      "status": "not_found",
+      "value": null,
+      "node_ids": [],
+      "evidence_ids": []
+    },
+    {
+      "key": "training_time",
+      "label": null,
+      "status": "not_found",
+      "value": null,
+      "node_ids": [],
+      "evidence_ids": []
+    },
+    {
+      "key": "evaluation_metrics",
+      "label": null,
+      "status": "found",
+      "value": "Recall@20, Recall@100, exact match",
+      "node_ids": [
+        "metric_recall",
+        "metric_em"
+      ],
+      "evidence_ids": [
+        "ev_24"
+      ]
+    },
+    {
+      "key": "baselines",
+      "label": null,
+      "status": "found",
+      "value": "BM25 alone; DPR alone; pointwise monoBERT on hybrid candidates",
+      "node_ids": [
+        "baseline_bm25",
+        "baseline_dpr",
+        "baseline_monobert"
+      ],
+      "evidence_ids": [
+        "ev_25"
+      ]
+    },
+    {
+      "key": "code_availability",
+      "label": null,
+      "status": "found",
+      "value": "Code and trained checkpoints released (no link given in the text)",
+      "node_ids": [],
+      "evidence_ids": [
+        "ev_27"
+      ]
+    },
+    {
+      "key": "data_availability",
+      "label": null,
+      "status": "not_found",
+      "value": null,
+      "node_ids": [],
+      "evidence_ids": []
+    }
+  ],
+  "revision": {
+    "number": 1,
+    "created_at": "2026-12-05T00:00:00Z",
+    "reason": "manual_creation",
+    "parent_revision": null,
+    "extraction_run_id": null
+  },
+  "layout": {
+    "positions": {},
+    "collapsed": []
+  }
+}

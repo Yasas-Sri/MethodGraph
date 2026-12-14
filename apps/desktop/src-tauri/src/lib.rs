@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod document;
+pub mod export;
 pub mod fs_util;
 pub mod graph;
 pub mod jobs;
@@ -60,6 +61,7 @@ pub fn run() -> tauri::Result<()> {
             commands::start_extraction,
             commands::promote_candidate,
             commands::get_run,
+            commands::export_graph,
         ])
         .build(tauri::generate_context!())?;
     app.run(|app, event| {

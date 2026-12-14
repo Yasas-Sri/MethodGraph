@@ -1,0 +1,81 @@
+digraph methodgraph {
+  rankdir=LR;
+  compound=true;
+  node [shape=box, style=rounded];
+  subgraph "cluster_stage_retrieval" {
+    label="Hybrid first-stage retrieval ★";
+    style="rounded";
+    "stage_retrieval" [shape=point, style=invis, width=0, height=0, label=""];
+    "comp_bm25" [label="BM25 sparse retriever"];
+    "comp_dense_encoder" [label="Dense bi-encoder"];
+    "comp_faiss_index" [label="FAISS passage index"];
+    "comp_score_norm" [label="Min-max score normalization"];
+    "algo_score_fusion" [label="Score fusion ★"];
+  }
+  subgraph "cluster_stage_rerank" {
+    label="Listwise reranking ★";
+    style="rounded";
+    "stage_rerank" [shape=point, style=invis, width=0, height=0, label=""];
+    "model_reranker" [label="Listwise cross-encoder reranker ★"];
+    "algo_sliding_window" [label="Sliding-window score averaging ★"];
+  }
+  subgraph "cluster_stage_reading" {
+    label="Answer generation";
+    style="rounded";
+    "stage_reading" [shape=point, style=invis, width=0, height=0, label=""];
+    "model_reader" [label="Fusion-in-Decoder reader"];
+    "output_answer" [label="Short answer"];
+  }
+  subgraph "cluster_stage_training" {
+    label="Training";
+    style="rounded";
+    "stage_training" [shape=point, style=invis, width=0, height=0, label=""];
+    "dataset_nq_train" [label="Natural Questions (train split)"];
+    "algo_hard_negatives" [label="BM25 hard-negative mining"];
+    "training_dense" [label="Dense encoder fine-tuning"];
+    "training_reranker" [label="Reranker training"];
+    "objective_listwise" [label="Listwise softmax loss"];
+    "optimizer_adamw" [label="AdamW"];
+  }
+  subgraph "cluster_stage_eval" {
+    label="Evaluation";
+    style="rounded";
+    "stage_eval" [shape=point, style=invis, width=0, height=0, label=""];
+    "metric_recall" [label="Recall@20 / Recall@100"];
+    "metric_em" [label="Exact match (EM)"];
+    "baseline_bm25" [label="BM25 alone"];
+    "baseline_dpr" [label="DPR retriever alone"];
+    "baseline_monobert" [label="Pointwise monoBERT reranker"];
+  }
+  "dataset_wikipedia" [label="Wikipedia corpus"];
+  "prep_passage_split" [label="Passage splitting"];
+  "dataset_nq_test" [label="Natural Questions (test set)"];
+  "dataset_wikipedia" -> "prep_passage_split" [label="articles"];
+  "prep_passage_split" -> "comp_bm25" [label="100-word passages", style=dashed];
+  "prep_passage_split" -> "comp_dense_encoder" [label="100-word passages", style=dashed];
+  "comp_dense_encoder" -> "comp_faiss_index" [label="passage vectors"];
+  "comp_bm25" -> "comp_score_norm" [label="BM25 scores (top 1000)"];
+  "comp_faiss_index" -> "comp_score_norm" [label="dense scores (top 1000)", style=dashed];
+  "comp_score_norm" -> "algo_score_fusion" [label="normalized scores"];
+  "algo_score_fusion" -> "model_reranker" [label="top-100 passages"];
+  "model_reranker" -> "algo_sliding_window" [label="window scores"];
+  "algo_sliding_window" -> "model_reader" [label="top-20 passages"];
+  "model_reader" -> "output_answer" [label="short answer"];
+  "stage_retrieval" -> "stage_rerank" [label="top-100 passages", ltail="cluster_stage_retrieval", lhead="cluster_stage_rerank"];
+  "stage_rerank" -> "stage_reading" [label="top-20 passages", ltail="cluster_stage_rerank", lhead="cluster_stage_reading"];
+  "comp_dense_encoder" -> "training_dense" [label="trained with"];
+  "model_reranker" -> "training_reranker" [label="trained with"];
+  "training_reranker" -> "objective_listwise" [label="trained with: listwise softmax loss"];
+  "training_dense" -> "optimizer_adamw" [label="configured by"];
+  "training_reranker" -> "optimizer_adamw" [label="configured by"];
+  "dataset_nq_train" -> "training_dense" [label="training questions"];
+  "dataset_nq_train" -> "training_reranker" [label="training questions"];
+  "comp_bm25" -> "algo_hard_negatives" [label="BM25 results"];
+  "algo_hard_negatives" -> "training_dense" [label="hard negatives"];
+  "stage_retrieval" -> "metric_recall" [label="evaluated by", ltail="cluster_stage_retrieval"];
+  "output_answer" -> "metric_em" [label="evaluated by"];
+  "dataset_nq_test" -> "stage_eval" [label="test questions", lhead="cluster_stage_eval"];
+  "stage_retrieval" -> "baseline_bm25" [label="compared against", ltail="cluster_stage_retrieval"];
+  "stage_retrieval" -> "baseline_dpr" [label="compared against", ltail="cluster_stage_retrieval"];
+  "stage_rerank" -> "baseline_monobert" [label="compared against", ltail="cluster_stage_rerank"];
+}

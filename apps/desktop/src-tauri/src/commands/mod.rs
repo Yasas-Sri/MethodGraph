@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::State;
 use tauri::ipc::Response;
 
+use crate::export::{Format, PhaseFilter};
 use crate::graph::edit::{EditError, EditOp};
 use crate::graph::revisions::StoreError;
 use crate::graph::types::Graph;
@@ -281,6 +282,17 @@ pub async fn promote_candidate(
     run_id: String,
 ) -> Result<MergeReport, CommandError> {
     Ok(lock(&state)?.promote(&project_id, &run_id)?)
+}
+
+/// Write an export into the project's `exports/` folder; returns the file's path.
+#[tauri::command]
+pub async fn export_graph(
+    state: State<'_, AppState>,
+    project_id: String,
+    format: Format,
+    phase: Option<PhaseFilter>,
+) -> Result<PathBuf, CommandError> {
+    Ok(lock(&state)?.export(&project_id, format, phase.unwrap_or_default())?)
 }
 
 /// A run's `run.json`, for the extraction summary.

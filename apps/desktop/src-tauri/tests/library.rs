@@ -209,3 +209,30 @@ fn remove_keeps_files_unless_asked() {
     assert!(!PathBuf::from(&p.path).exists(), "files deleted");
     assert_eq!(code(lib.remove(&p.id, true).unwrap_err()), "not_found");
 }
+
+#[test]
+fn export_writes_into_the_project_exports_folder() {
+    use methodgraph_lib::export::{Format, PhaseFilter};
+    let data = tempfile::tempdir().unwrap();
+    let pdf = repo().join("fixtures/papers/hyre-sample/paper.pdf");
+    let mut lib = Library::open(data.path()).unwrap();
+    let p = lib.create("HyRe", &pdf).unwrap();
+    assert_eq!(
+        code(
+            lib.export(&p.id, Format::Json, PhaseFilter::All)
+                .unwrap_err()
+        ),
+        "no_graph"
+    );
+
+    lib.create_empty_graph(&p.id).unwrap();
+    for (format, name) in [
+        (Format::Json, "graph.json"),
+        (Format::Mermaid, "graph.mmd"),
+        (Format::Dot, "graph.dot"),
+    ] {
+        let path = lib.export(&p.id, format, PhaseFilter::Training).unwrap();
+        assert_eq!(path, PathBuf::from(&p.path).join("exports").join(name));
+        assert!(!fs::read_to_string(&path).unwrap().is_empty());
+    }
+}

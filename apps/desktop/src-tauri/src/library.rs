@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::export::{self, Format, PhaseFilter};
+use crate::fs_util::atomic_write;
 use crate::graph::edit::EditOp;
 use crate::graph::revisions::{GraphStore, StoreError};
 use crate::graph::types::{Graph, Paper};
@@ -90,6 +92,33 @@ impl Library {
 
     pub fn open_project(&self, id: &str) -> Result<OpenProject, LibraryError> {
         Ok(project::open(&self.index, id)?)
+    }
+
+    /// Write `exports/graph.<ext>` in the project folder (architecture.md §8) and return its path.
+    pub fn export(
+        &self,
+        id: &str,
+        format: Format,
+        phase: PhaseFilter,
+    ) -> Result<PathBuf, LibraryError> {
+        let graph = self
+            .open_project(id)?
+            .graph
+            .ok_or_else(|| LibraryError::NoGraph(id.into()))?;
+        let path = self
+            .dir(id)?
+            .join("exports")
+            .join(format!("graph.{}", format.extension()));
+        let text = export::render(&graph, format, phase);
+        let written = path
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| atomic_write(&path, text.as_bytes()));
+        written.map_err(|source| ProjectError::Io {
+            path: path.clone(),
+            source,
+        })?;
+        Ok(path)
     }
 
     /// Apply an edit batch to the project's graph (loaded on first edit).
