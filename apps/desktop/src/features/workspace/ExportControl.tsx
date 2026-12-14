@@ -1,9 +1,10 @@
-// Export (architecture.md: `exports/`): pick a format, write it, show where it went. The real
-// exporters arrive with P5-02; until then the Tauri backend reports "not implemented".
+// Export (architecture.md: `exports/`): pick a format, write it, show where it went. Mermaid and
+// DOT follow the canvas's phase filter; JSON is always the whole graph.
 
 import { useState } from "react";
 import { useBackend } from "../../lib/backend/backendContext";
 import { backendError } from "../../lib/backend/errors";
+import { useReaderStore } from "../reader/readerStore";
 
 const FORMATS = [
   ["json", "JSON"],
@@ -14,11 +15,15 @@ const FORMATS = [
 export function ExportControl({ projectId }: { projectId: string }) {
   const backend = useBackend();
   const [format, setFormat] = useState<(typeof FORMATS)[number][0]>("json");
+  const phase = useReaderStore((s) => s.phase);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function run() {
     try {
-      setResult({ ok: true, text: `Exported to ${await backend.exportGraph(projectId, format)}` });
+      setResult({
+        ok: true,
+        text: `Exported to ${await backend.exportGraph(projectId, format, phase)}`,
+      });
     } catch (e) {
       setResult({ ok: false, text: backendError(e).message });
     }

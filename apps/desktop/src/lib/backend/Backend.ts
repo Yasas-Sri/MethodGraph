@@ -119,7 +119,13 @@ export interface Backend {
   onJobEvent(cb: (e: JobEvent) => void): Unsubscribe;
   promoteCandidate(projectId: string, runId: string): Promise<MergeReport>;
   getRun(projectId: string, runId: string): Promise<RunInfo>;
-  exportGraph(projectId: string, format: "json" | "mermaid" | "dot"): Promise<string /* path */>;
+  /** Writes `exports/graph.{json,mmd,dot}`. JSON is the whole graph; Mermaid and DOT follow the
+   * phase filter (default "all") and leave out rejected items. */
+  exportGraph(
+    projectId: string,
+    format: "json" | "mermaid" | "dot",
+    phase?: "all" | "training" | "inference",
+  ): Promise<string /* path */>;
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;
   /** One tiny request with the *saved* provider; result `{model, latency_ms, reply}`. */

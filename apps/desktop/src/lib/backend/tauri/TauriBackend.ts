@@ -47,10 +47,6 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
 }
 
-function notYet(what: string): never {
-  throw new BackendError("not_implemented", `${what} is not available yet`);
-}
-
 export class TauriBackend implements Backend {
   listProjects(): Promise<ProjectSummary[]> {
     return call("list_projects");
@@ -131,8 +127,12 @@ export class TauriBackend implements Backend {
     return call<RunInfo>("get_run", { projectId, runId });
   }
 
-  async exportGraph(): Promise<string> {
-    return notYet("Export");
+  async exportGraph(
+    projectId: string,
+    format: "json" | "mermaid" | "dot",
+    phase?: "all" | "training" | "inference",
+  ): Promise<string> {
+    return call<string>("export_graph", { projectId, format, phase });
   }
 
   getSettings(): Promise<Settings> {

@@ -103,7 +103,10 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
   const [collapsed, setCollapsed] = useState(() => initialCollapsed(graph));
   const [hoveredEdge, setHoveredEdge] = useState<string | null>(null);
   const [laidOut, setLaidOut] = useState<({ view: GraphView } & Layout) | null>(null);
-  const [phase, setPhase] = useState<PhaseFilter>("all");
+  const phase = useReaderStore((s) => s.phase);
+  const setPhase = useReaderStore((s) => s.setPhase);
+  // The filter belongs to this graph: another project opens unfiltered.
+  useEffect(() => () => setPhase("all"), [setPhase]);
   const [dimReused, setDimReused] = useState(false);
   const [showAuxiliary, setShowAuxiliary] = useState(false);
   const [showMinimap, setShowMinimap] = useState(false);
@@ -184,7 +187,7 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
       select({ kind: "node", id });
       setCenterOn((c) => ({ id, seq: (c?.seq ?? 0) + 1 }));
     },
-    [graph, phase, select],
+    [graph, phase, select, setPhase],
   );
 
   const nextHit = () => {
@@ -258,6 +261,7 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
     selection,
     onEdit,
     reviewing,
+    setPhase,
   ]);
 
   // Node boxes in absolute flow coordinates (layout boxes are parent-relative); expanded stages

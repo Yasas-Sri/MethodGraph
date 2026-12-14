@@ -81,9 +81,3 @@ test("extraction commands pass the project and run ids", async () => {
     ["get_run", { projectId: "p_1", runId: "run-001" }],
   ]);
 });
-
-test("methods from later tasks fail clearly", async () => {
-  await expect(new TauriBackend().exportGraph()).rejects.toMatchObject({
-    code: "not_implemented",
-  });
-});

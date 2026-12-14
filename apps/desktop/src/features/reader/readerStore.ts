@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Graph } from "../../lib/types/generated/graph";
+import type { PhaseFilter } from "./graphView";
 
 export type Selection = { kind: "node"; id: string } | { kind: "edge"; ids: string[] } | null;
 
@@ -21,6 +22,9 @@ interface ReaderState {
   /** ui-spec §1: Read (default) or Review. Review turns structural editing on (ui-spec §7). */
   mode: "read" | "review";
   setMode: (mode: "read" | "review") => void;
+  /** ui-spec §3.3 phase filter; exports follow it too (P5-02). */
+  phase: PhaseFilter;
+  setPhase: (phase: PhaseFilter) => void;
   select: (selection: Selection) => void;
   focusEvidence: (id: string) => void;
   setLocated: (located: Located) => void;
@@ -36,6 +40,8 @@ export const useReaderStore = create<ReaderState>((set) => ({
   setEditingGraph: (editingGraph) => set({ editingGraph }),
   mode: "read",
   setMode: (mode) => set({ mode, editingGraph: mode === "review" }),
+  phase: "all",
+  setPhase: (phase) => set({ phase }),
   select: (selection) => set({ selection }),
   focusEvidence: (id) =>
     set((s) => ({ focusedEvidenceId: id, focusSeq: s.focusSeq + 1, located: null })),
