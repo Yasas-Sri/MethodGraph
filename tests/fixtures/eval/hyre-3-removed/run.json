@@ -1,0 +1,43 @@
+{
+  "run_id": "run_eval_fixture",
+  "started_at": "2026-12-14T00:00:00Z",
+  "finished_at": "2026-12-14T00:02:00Z",
+  "status": "completed",
+  "provider": {
+    "kind": "openai_compatible",
+    "base_url_host": "127.0.0.1",
+    "model": "fixture-model",
+    "temperature": 0.0
+  },
+  "prompts": {
+    "extract_nodes": 1,
+    "group_stages": 1,
+    "extract_edges": 1,
+    "extract_reproducibility": 1
+  },
+  "timings_s": {
+    "E3": 0.5,
+    "E4": 60.0,
+    "E6": 20.0,
+    "E8": 30.0,
+    "E9": 9.5
+  },
+  "calls": 10,
+  "cache_hits": 0,
+  "repairs": 2,
+  "failed_batches": [
+    {
+      "stage": "E4",
+      "batch_id": "B3",
+      "problems": [
+        "$.nodes: \u2026"
+      ]
+    }
+  ],
+  "quotes": {
+    "exact": 30,
+    "fuzzy": 6,
+    "failed": 4
+  },
+  "peak_rss_mb": 812
+}

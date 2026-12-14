@@ -25,6 +25,7 @@ dev = [
     "pytest",
     "pytest-httpserver>=1.2.1",
     "ruff",
+    "scipy>=1.17.1",
 ]
 
 [build-system]
