@@ -60,9 +60,15 @@ class _Evidence:
 
 
 def assemble(
-    doc: dict[str, Any], nodes: list[dict[str, Any]], edges: list[dict[str, Any]], run_id: str
+    doc: dict[str, Any],
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    run_id: str,
+    checklist: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """`nodes`: E6 output after E7 (`parent_id`, verified evidence); `edges`: E8 output."""
+    """`nodes`: E6 output after E7 (`parent_id`, verified evidence); `edges`: E8 output;
+    `checklist`: E9 items (verified evidence only), or None when E9 failed (then the checklist
+    stays empty rather than claiming every item is not_found)."""
     ev = _Evidence(doc)
     meta = doc["metadata"]
     slug = doc["document_id"].removeprefix("doc_")
@@ -139,7 +145,16 @@ def assemble(
         "nodes": graph_nodes,
         "edges": graph_edges,
         "evidence": ev.items,
-        "reproducibility": [],  # E9 is P5-01
+        "reproducibility": [
+            {
+                "key": r["key"],
+                "status": r["status"],
+                "value": r["value"],
+                "node_ids": r["node_ids"],
+                "evidence_ids": ev.ids_for(r["evidence"]),
+            }
+            for r in checklist or []
+        ],
         "revision": {
             "number": 1,
             "created_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),

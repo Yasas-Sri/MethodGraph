@@ -1,4 +1,4 @@
-"""P3-09: the whole extraction (E3–E8 + assembly) end to end, checked by the reference validator.
+"""P3-09/P5-01: the whole extraction (E3–E9 + assembly) end to end, checked by the reference validator.
 
 `HandWritten` answers like a model would for HyRe (quotes copied from the passages), so the
 pipeline, recording, replay and assembly are tested now; `test_recorded_replay` runs the real
@@ -217,6 +217,90 @@ EDGES = {
 }
 
 
+def item(key: str, status: str, value: str | None, *quotes: tuple[str, str]) -> dict[str, Any]:
+    return {
+        "key": key,
+        "status": status,
+        "value": value,
+        "evidence": [{"passage_id": p, "quote": q} for p, q in quotes],
+    }
+
+
+# E9 passages (R ids): R1 abstract, R4 §2.2, R7 §2.3, R8 §2.4, R9/R11 §3 Training, R12 §4.
+CHECKLIST = {
+    "items": [
+        item(
+            "datasets",
+            "found",
+            "Wikipedia passages; Natural Questions train and test",
+            ("R4", "We split each Wikipedia article into passages of 100 words."),
+            ("R12", "We evaluate on the Natural Questions test set."),
+        ),
+        item(
+            "dataset_splits",
+            "partial",
+            "NQ train for training, NQ test for evaluation",
+            ("R9", "on the Natural Questions training split"),
+        ),
+        item(
+            "preprocessing",
+            "found",
+            "100-word passages",
+            ("R4", "We split each Wikipedia article into passages of 100 words."),
+        ),
+        item(
+            "model_architecture", "found", "Fusion-in-Decoder reader", ("R8", "The reader is a Fusion-in-Decoder model")
+        ),
+        item("model_size", "partial", "Reranker 330M; others not stated", ("R7", "built on a 330M-parameter encoder")),
+        item(
+            "objective",
+            "partial",
+            "Reranker: listwise softmax loss",
+            ("R9", "The reranker is trained with the listwise softmax loss"),
+        ),
+        item("optimizer", "found", "AdamW", ("R11", "Both models are optimized with AdamW.")),
+        item(
+            "learning_rate",
+            "found",
+            "Dense encoder 2e-5; reranker 1e-5",
+            ("R11", "The dense encoder uses a learning rate of 2e-5"),
+        ),
+        item(
+            "lr_schedule",
+            "partial",
+            "Reranker: linear warmup over 1000 steps",
+            ("R11", "with linear warmup over the first 1000 steps"),
+        ),
+        item("batch_size", "partial", "Dense encoder 128; reranker not stated", ("R11", "a batch size of 128")),
+        item("training_steps_or_epochs", "partial", "Dense encoder 40 epochs", ("R11", "for 40 epochs")),
+        item("stopping_criterion", "not_found", None),
+        # A made-up quote: verification fails, so the item becomes not_found (E9 downgrade rule).
+        item("random_seeds", "found", "seed 42", ("R11", "We use seed 42 for all runs.")),
+        item("hardware", "not_found", None),
+        item("training_time", "not_found", None),
+        item(
+            "evaluation_metrics",
+            "found",
+            "Recall@20, Recall@100, EM",
+            ("R12", "measured with Recall@20 and Recall@100"),
+        ),
+        item(
+            "baselines",
+            "found",
+            "BM25 alone, DPR alone, pointwise monoBERT",
+            ("R12", "We compare HyRe with BM25 alone"),
+        ),
+        item(
+            "code_availability",
+            "found",
+            "Code and checkpoints released",
+            ("R1", "We release code and trained checkpoints."),
+        ),
+        item("data_availability", "not_found", None),
+    ]
+}
+
+
 class HandWritten:
     config = ProviderConfig(kind="openai_compatible", base_url="http://127.0.0.1:8080/v1", model="hand-written")
 
@@ -228,7 +312,9 @@ class HandWritten:
         if req.prompt_id == "extract_nodes":
             found = METHOD if "[P5]" in req.user else TRAINING if "[P10]" in req.user else []
             return json.dumps({"candidates": found})
-        return json.dumps({"group_stages": STAGES, "extract_edges": EDGES}[req.prompt_id])
+        return json.dumps(
+            {"group_stages": STAGES, "extract_edges": EDGES, "extract_reproducibility": CHECKLIST}[req.prompt_id]
+        )
 
 
 def validate(graph_path: Path) -> subprocess.CompletedProcess[str]:
@@ -261,10 +347,25 @@ def test_hand_written_run_produces_a_valid_graph(tmp_path: Path) -> None:
     assert (nodes["model_reader"]["provenance"], nodes["model_reader"]["attributes"]) == ("inferred", [])
     assert nodes["stage_training"]["provenance"] == "explicit"
     assert all(n["review_status"] == "unreviewed" and n["extraction_run_id"] == "run-001" for n in graph["nodes"])
-    assert len(graph["edges"]) == 6 and graph["reproducibility"] == []
+    assert len(graph["edges"]) == 6
+
+    # E9: one item per key in schema order, V011 holds (the validator above), the made-up seed quote
+    # was downgraded, and the optimizer value links the AdamW node.
+    checklist = {r["key"]: r for r in graph["reproducibility"]}
+    assert [r["key"] for r in graph["reproducibility"]] == [i["key"] for i in CHECKLIST["items"]]
+    assert checklist["random_seeds"] | {"node_ids": []} == {
+        "key": "random_seeds",
+        "status": "not_found",
+        "value": None,
+        "node_ids": [],
+        "evidence_ids": [],
+    }
+    assert run["checklist_downgraded"] == ["random_seeds"]
+    assert checklist["optimizer"]["node_ids"] == ["optimizer_adamw"]
+    assert checklist["code_availability"]["status"] == "found" and checklist["code_availability"]["evidence_ids"]
 
     assert run["status"] == "completed" and run["schema_problems"] == []
-    assert (run["calls"], run["cache_hits"], run["repairs"]) == (7, 0, 0), "5 node batches + stages + edges"
+    assert (run["calls"], run["cache_hits"], run["repairs"]) == (8, 0, 0), "5 node batches + stages + edges + checklist"
     assert run["demoted_to_inferred"] == ["model_reader"]
     assert {"kind": "attribute", "node": "model_reader", "key": "size"} in run["dropped"]
     assert {
@@ -274,13 +375,20 @@ def test_hand_written_run_produces_a_valid_graph(tmp_path: Path) -> None:
         "type": "data_flow",
         "why": "unknown id",
     } in (run["dropped"])
-    for f in ("run.json", "passages.json", "nodes.raw.json", "stages.raw.json", "edges.raw.json"):
+    for f in (
+        "run.json",
+        "passages.json",
+        "nodes.raw.json",
+        "stages.raw.json",
+        "edges.raw.json",
+        "reproducibility.raw.json",
+    ):
         assert (out.parent / f).exists(), f
 
     again = run_extraction(
         DOCUMENT, tmp_path / "run-002" / CANDIDATE_FILE, "run-002", HandWritten(), tmp_path / "cache"
     )
-    assert (again["calls"], again["cache_hits"]) == (7, 7), "a rerun is served from the cache"
+    assert (again["calls"], again["cache_hits"]) == (8, 8), "a rerun is served from the cache"
 
 
 def test_record_then_replay_through_the_handler(tmp_path: Path) -> None:
@@ -290,7 +398,7 @@ def test_record_then_replay_through_the_handler(tmp_path: Path) -> None:
     run, _ = record(DOCUMENT, replay_dir, HandWritten())
     assert not (replay_dir / "stale.json").exists(), "entries the run didn't use are removed"
     again, _ = record(DOCUMENT, replay_dir, HandWritten())
-    assert (again["calls"], again["cache_hits"]) == (7, 7), "a rerun resumes from the saved responses"
+    assert (again["calls"], again["cache_hits"]) == (8, 8), "a rerun resumes from the saved responses"
     assert len(list(replay_dir.glob("*.json"))) == run["calls"] + 1, "one entry per call + provider.json"
 
     out = tmp_path / "run" / CANDIDATE_FILE
@@ -298,7 +406,7 @@ def test_record_then_replay_through_the_handler(tmp_path: Path) -> None:
     provider = {"kind": "replay", "base_url": "replay://", "model": "replay", "replay_dir": str(replay_dir)}
     params = {"document_path": str(DOCUMENT), "output_path": str(out), "run_id": "run-001", "provider": provider}
     result = extract_graph(params, ctx)  # type: ignore[arg-type]
-    assert result == {"output_path": str(out), "calls": 7, "cache_hits": 0, "failed_quotes": 2}
+    assert result == {"output_path": str(out), "calls": 8, "cache_hits": 0, "failed_quotes": 3}
     assert validate(out).returncode == 0
     stages = [e[0] for e in ctx.events]
     assert stages[0] == "select_passages" and "extract_nodes" in stages and stages[-1] == "assemble"

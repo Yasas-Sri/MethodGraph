@@ -87,12 +87,14 @@ def select(doc: Document, max_total_words: int = MAX_TOTAL_WORDS) -> list[Passag
         total -= words(item[2].text)
     kept.sort(key=lambda k: k[1])
     return [
-        Passage(f"P{i}", b.id.root, b.section_id.root if b.section_id else "", b.page, b.text, _label(sections, b))
+        Passage(
+            f"P{i}", b.id.root, b.section_id.root if b.section_id else "", b.page, b.text, section_label(sections, b)
+        )
         for i, (_, _, b) in enumerate(kept, 1)
     ]
 
 
-def _label(sections: dict[str, Section], b: Block) -> str:
+def section_label(sections: dict[str, Section], b: Block) -> str:
     sec = sections.get(b.section_id.root) if b.section_id else None
     if sec is None:
         return "§(no section)"
@@ -122,13 +124,18 @@ def batch(doc: Document, passages: list[Passage], max_words_per_call: int = MAX_
     return [Batch(f"B{i}", g) for i, g in enumerate(groups, 1)]
 
 
-def save(path: Path, passages: list[Passage], batches: list[Batch]) -> None:
-    """`passages.json` in the run folder: `{id, block_id, section, page, text}` per passage, and
-    which passages each batch (B1…) holds, so raw responses can be traced back."""
-    write_json_atomic(
-        path,
-        {
-            "passages": [{k: v for k, v in asdict(p).items() if k != "label"} for p in passages],
-            "batches": [{"id": b.id, "passage_ids": [p.id for p in b.passages]} for b in batches],
-        },
-    )
+def save(path: Path, passages: list[Passage], batches: list[Batch], checklist: list[Passage] | None = None) -> None:
+    """`passages.json` in the run folder: `{id, block_id, section, page, text}` per passage, which
+    passages each batch (B1…) holds, and E9's wider selection (R1…), so raw responses can be traced
+    back."""
+
+    def rows(ps: list[Passage]) -> list[dict[str, object]]:
+        return [{k: v for k, v in asdict(p).items() if k != "label"} for p in ps]
+
+    data: dict[str, object] = {
+        "passages": rows(passages),
+        "batches": [{"id": b.id, "passage_ids": [p.id for p in b.passages]} for b in batches],
+    }
+    if checklist is not None:
+        data["checklist_passages"] = rows(checklist)
+    write_json_atomic(path, data)

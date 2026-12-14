@@ -1,5 +1,5 @@
-"""The extraction run: E3 → E4 → E5 → E6 → E7 → E8 → assembly, with run.json
-(extraction-pipeline.md). E9 is P5-01."""
+"""The extraction run: E3 → E4 → E5 → E6 → E7 → E8 → E9 → assembly, with run.json
+(extraction-pipeline.md), then E9 (the reproducibility checklist)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from methodgraph_worker.extraction.assemble import assemble, schema_problems
 from methodgraph_worker.extraction.edges import extract_edges
 from methodgraph_worker.extraction.merge import merge
 from methodgraph_worker.extraction.nodes import extract_nodes
+from methodgraph_worker.extraction.reproducibility import extract_checklist
 from methodgraph_worker.extraction.stages import group_stages
 from methodgraph_worker.extraction.verify import Verifier, verify_nodes
 from methodgraph_worker.fsutil import write_json_atomic
@@ -30,7 +31,7 @@ from methodgraph_worker.providers.replay import PROVIDER_FILE
 
 Progress = Callable[[str, int, int | None, str], None]
 CANDIDATE_FILE = "graph.candidate.json"
-PROMPTS = ("extract_nodes", "group_stages", "extract_edges")
+PROMPTS = ("extract_nodes", "group_stages", "extract_edges", "extract_reproducibility")
 
 
 @dataclass
@@ -119,16 +120,28 @@ def run_extraction(
             cancelled=cancelled,
         )
         lap("E8")
+        if cancelled():
+            raise Cancelled()
+        progress("extract_reproducibility", 0, 1, "Filling in the reproducibility checklist")
+        checklist, checklist_passages = extract_checklist(llm, doc, verified.nodes, title, run_dir)
+        e3.save(run_dir / "passages.json", selected, batches, checklist_passages)
+        lap("E9")
 
         progress("assemble", 0, 1, "Assembling the graph")
-        graph = assemble(data, verified.nodes, edges.edges, run_id)
+        graph = assemble(data, verified.nodes, edges.edges, run_id, None if checklist.failed else checklist.items)
         write_json_atomic(output_path, graph)
         run |= {
             "status": "completed",
-            "repairs": found.repairs + staged.repairs + edges.repairs,
-            "failed_batches": found.failed_batches + ([staged.failed] if staged.failed else []) + edges.failed_batches,
+            "repairs": found.repairs + staged.repairs + edges.repairs + checklist.repairs,
+            "failed_batches": found.failed_batches
+            + ([staged.failed] if staged.failed else [])
+            + edges.failed_batches
+            + ([checklist.failed] if checklist.failed else []),
             "stage_fallback": staged.fallback,
-            "quotes": {k: verified.quotes[k] + edges.quotes[k] for k in ("exact", "fuzzy", "failed")},
+            "quotes": {
+                k: verified.quotes[k] + edges.quotes[k] + checklist.quotes[k] for k in ("exact", "fuzzy", "failed")
+            },
+            "checklist_downgraded": checklist.downgraded,
             "demoted_to_inferred": verified.demoted + edges.demoted,
             "dropped": verified.dropped + [{"kind": "edge", **d} for d in edges.dropped],
             "possible_duplicates": merged.possible_duplicates,
