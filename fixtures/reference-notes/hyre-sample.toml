@@ -1,0 +1,241 @@
+# Reference notes for HyRe (P6-01, docs/research/annotation-guide.md): everything the app's
+# manual mode can't record yet. `scripts/finish_reference.py` merges this into the graph drawn in
+# the app and runs the validator. Quotes are copied from the paper and looked up in its text.
+
+# Nodes and edges are named as they appear in the app: a node by its name, an edge as
+# "Source -> Target" (an id like e_02 also works, e.g. when two edges join the same pair).
+#
+# Items you drew in the app but had to work out yourself (the paper never says them in so many
+# words): item = "why you inferred it". Everything else you drew becomes `explicit` and needs
+# evidence attached in the app.
+[inferred]
+"Passage splitting -> BM25 sparse retriever" = "Passages must reach BM25 to be indexed; the paper only says it splits the corpus."
+"Passage splitting -> Dense bi-encoder" = "The dense encoder encodes the same 100-word passages; implied, not stated."
+"FAISS passage index -> Min-max score normalization" = "Normalization covers both retrievers' scores; the dense side goes through the FAISS index."
+
+# Edge labels (the app creates edges unlabelled): for data flow, what flows; otherwise optional.
+[labels]
+"Wikipedia corpus -> Passage splitting" = "articles"
+"Passage splitting -> BM25 sparse retriever" = "100-word passages"
+"Passage splitting -> Dense bi-encoder" = "100-word passages"
+"Dense bi-encoder -> FAISS passage index" = "passage vectors"
+"BM25 sparse retriever -> Min-max score normalization" = "BM25 scores (top 1000)"
+"FAISS passage index -> Min-max score normalization" = "dense scores (top 1000)"
+"Min-max score normalization -> Score fusion" = "normalized scores"
+"Score fusion -> Listwise cross-encoder reranker" = "top-100 passages"
+"Listwise cross-encoder reranker -> Sliding-window score averaging" = "window scores"
+"Sliding-window score averaging -> Fusion-in-Decoder reader" = "top-20 passages"
+"Fusion-in-Decoder reader -> Short answer" = "short answer"
+"Hybrid first-stage retrieval -> Listwise reranking" = "top-100 passages"
+"Listwise reranking -> Answer generation" = "top-20 passages"
+"Reranker training -> Listwise softmax loss" = "listwise softmax loss"
+"Natural Questions (train split) -> Dense encoder fine-tuning" = "training questions"
+"Natural Questions (train split) -> Reranker training" = "training questions"
+"BM25 sparse retriever -> BM25 hard-negative mining" = "BM25 results"
+"BM25 hard-negative mining -> Dense encoder fine-tuning" = "hard negatives"
+"Natural Questions (test set) -> Evaluation" = "test questions"
+
+[nodes."Hybrid first-stage retrieval"]
+attributes = [
+  { key = "candidates_kept", value = 100, unit = "passages", quote = "a hybrid retriever selects the top 100 passages from the Wikipedia corpus" },
+]
+
+[nodes."Listwise reranking"]
+attributes = [
+  { key = "candidates_kept", value = 20, unit = "passages", quote = "a listwise reranker reorders these candidates and keeps the top 20" },
+]
+
+[nodes."Wikipedia corpus"]
+missing = [
+  { field = "version", note = "Wikipedia dump date is not stated." },
+]
+
+[nodes."Passage splitting"]
+attributes = [
+  { key = "passage_length", value = 100, unit = "words", quote = "We split each Wikipedia article into passages of 100 words." },
+]
+
+[nodes."BM25 sparse retriever"]
+attributes = [
+  { key = "implementation", value = "Pyserini (default parameters)", quote = "For sparse retrieval we use BM25 (Robertson and Zaragoza, 2009) with default Pyserini parameters." },
+]
+missing = [
+  { field = "k1, b", note = "Says 'default Pyserini parameters' without giving values." },
+]
+
+[nodes."Dense bi-encoder"]
+aliases = ["dense encoder"]
+attributes = [
+  { key = "embedding_dim", value = 768, quote = "a bi-encoder initialised from the DPR question and context encoders (Karpukhin et al., 2020), which maps questions and passages to 768-dimensional vectors" },
+]
+
+[nodes."FAISS passage index"]
+missing = [
+  { field = "index type", note = "FAISS index type (flat, IVF, HNSW) is not stated." },
+]
+
+[nodes."Min-max score normalization"]
+attributes = [
+  { key = "normalization_depth", value = 1000, unit = "results", quote = "we min-max normalize each score over the top 1000 results of its retriever before fusion" },
+]
+
+[nodes."Score fusion"]
+attributes = [
+  { key = "lambda", value = 0.3, quote = "where lambda is tuned on the development set and set to 0.3" },
+]
+
+[nodes."Listwise cross-encoder reranker"]
+attributes = [
+  { key = "window_size", value = 20, unit = "passages", quote = "concatenates the question with a window of 20 candidate passages and outputs a relevance score for every passage in the window" },
+  { key = "parameters", value = "330M", quote = "The reranker is a cross-encoder built on a 330M-parameter encoder." },
+]
+missing = [
+  { field = "base encoder", note = "The 330M-parameter encoder is not named." },
+  { field = "max input length", note = "Input truncation length for 21 concatenated texts is not stated." },
+]
+
+[nodes."Sliding-window score averaging"]
+attributes = [
+  { key = "stride", value = 10, unit = "passages", quote = "We slide the window over the 100 candidates with a stride of 10 and average the scores of passages that appear in more than one window." },
+]
+
+[nodes."Fusion-in-Decoder reader"]
+attributes = [
+  { key = "passages_read", value = 20, unit = "passages", quote = "The reader is a Fusion-in-Decoder model (Izacard and Grave, 2021) that encodes each of the top 20 passages together with the question and decodes a short answer." },
+  { key = "fine_tuned", value = false, quote = "We use the publicly released reader checkpoint without further training." },
+]
+missing = [
+  { field = "checkpoint", note = "Which released checkpoint (size, training data) is not stated." },
+]
+
+[nodes."BM25 hard-negative mining"]
+missing = [
+  { field = "negatives per question", note = "Number of hard negatives per question is not stated." },
+]
+
+[nodes."Dense encoder fine-tuning"]
+attributes = [
+  { key = "learning_rate", value = "2e-5", quote = "The dense encoder uses a learning rate of 2e-5 and a batch size of 128 for 40 epochs." },
+  { key = "batch_size", value = 128, quote = "The dense encoder uses a learning rate of 2e-5 and a batch size of 128 for 40 epochs." },
+  { key = "epochs", value = 40, quote = "The dense encoder uses a learning rate of 2e-5 and a batch size of 128 for 40 epochs." },
+]
+missing = [
+  { field = "loss", note = "Training objective for the dense encoder is not stated." },
+]
+
+[nodes."Reranker training"]
+attributes = [
+  { key = "learning_rate", value = "1e-5", quote = "The reranker uses a learning rate of 1e-5 with linear warmup over the first 1000 steps." },
+  { key = "warmup_steps", value = 1000, unit = "steps", quote = "The reranker uses a learning rate of 1e-5 with linear warmup over the first 1000 steps." },
+]
+missing = [
+  { field = "batch_size", note = "Not stated for the reranker." },
+  { field = "training length", note = "Epochs or steps not stated for the reranker." },
+]
+
+[nodes."Listwise softmax loss"]
+missing = [
+  { field = "tau value", note = "The temperature value is not stated." },
+]
+
+[nodes."Pointwise monoBERT reranker"]
+missing = [
+  { field = "citation", note = "No citation given for monoBERT." },
+]
+
+# ---- Reproducibility checklist (graph-schema.md §5) --------------------------------------
+# One block per key that the paper states (found) or half-states (partial: say what's missing).
+# Keys you leave out are recorded as not_found; here: stopping_criterion, random_seeds,
+# hardware, training_time, data_availability.
+
+[[checklist]]
+key = "datasets"
+status = "found"
+value = "Wikipedia (retrieval corpus); Natural Questions train and test"
+quotes = ["We split each Wikipedia article into passages of 100 words.", "We fine-tune the dense encoder and train the reranker on the Natural Questions training split.", "We evaluate on the Natural Questions test set."]
+nodes = ["Wikipedia corpus", "Natural Questions (train split)", "Natural Questions (test set)"]
+
+[[checklist]]
+key = "dataset_splits"
+status = "partial"
+value = "NQ train for training, NQ test for evaluation; a development set is used to tune lambda but its source is not stated"
+quotes = ["We fine-tune the dense encoder and train the reranker on the Natural Questions training split.", "We evaluate on the Natural Questions test set.", "where lambda is tuned on the development set and set to 0.3"]
+
+[[checklist]]
+key = "preprocessing"
+status = "found"
+value = "100-word passages; min-max score normalization over each retriever's top 1000"
+quotes = ["We split each Wikipedia article into passages of 100 words.", "we min-max normalize each score over the top 1000 results of its retriever before fusion"]
+nodes = ["Passage splitting", "Min-max score normalization"]
+
+[[checklist]]
+key = "model_architecture"
+status = "partial"
+value = "DPR bi-encoder; listwise cross-encoder on an unnamed 330M encoder; Fusion-in-Decoder reader"
+quotes = ["a bi-encoder initialised from the DPR question and context encoders (Karpukhin et al., 2020), which maps questions and passages to 768-dimensional vectors", "The reranker is a cross-encoder built on a 330M-parameter encoder.", "The reader is a Fusion-in-Decoder model (Izacard and Grave, 2021) that encodes each of the top 20 passages together with the question and decodes a short answer."]
+nodes = ["Dense bi-encoder", "Listwise cross-encoder reranker", "Fusion-in-Decoder reader"]
+
+[[checklist]]
+key = "model_size"
+status = "partial"
+value = "Reranker 330M parameters; other model sizes not stated"
+quotes = ["The reranker is a cross-encoder built on a 330M-parameter encoder."]
+nodes = ["Listwise cross-encoder reranker"]
+
+[[checklist]]
+key = "objective"
+status = "partial"
+value = "Reranker: listwise softmax loss (Eq. 2); dense encoder objective not stated"
+quotes = ["The reranker is trained with the listwise softmax loss in Equation 2, where tau is a temperature and P+ is the gold passage within the window.", "L = - log ( exp(r(q, p+) / tau) / sum_j exp(r(q, p_j) / tau) )"]
+nodes = ["Listwise softmax loss"]
+
+[[checklist]]
+key = "optimizer"
+status = "found"
+value = "AdamW for both models"
+quotes = ["Both models are optimized with AdamW."]
+nodes = ["AdamW"]
+
+[[checklist]]
+key = "learning_rate"
+status = "found"
+value = "Dense encoder 2e-5; reranker 1e-5"
+quotes = ["The dense encoder uses a learning rate of 2e-5 and a batch size of 128 for 40 epochs.", "The reranker uses a learning rate of 1e-5 with linear warmup over the first 1000 steps."]
+
+[[checklist]]
+key = "lr_schedule"
+status = "partial"
+value = "Reranker: linear warmup over 1000 steps; schedule after warmup and dense-encoder schedule not stated"
+quotes = ["The reranker uses a learning rate of 1e-5 with linear warmup over the first 1000 steps."]
+
+[[checklist]]
+key = "batch_size"
+status = "partial"
+value = "Dense encoder 128; reranker not stated"
+quotes = ["The dense encoder uses a learning rate of 2e-5 and a batch size of 128 for 40 epochs."]
+
+[[checklist]]
+key = "training_steps_or_epochs"
+status = "partial"
+value = "Dense encoder 40 epochs; reranker not stated"
+quotes = ["The dense encoder uses a learning rate of 2e-5 and a batch size of 128 for 40 epochs."]
+
+[[checklist]]
+key = "evaluation_metrics"
+status = "found"
+value = "Recall@20, Recall@100, exact match"
+quotes = ["Retrieval quality is measured with Recall@20 and Recall@100, and end-to-end quality with exact match (EM)."]
+nodes = ["Recall@20 / Recall@100", "Exact match (EM)"]
+
+[[checklist]]
+key = "baselines"
+status = "found"
+value = "BM25 alone; DPR alone; pointwise monoBERT on hybrid candidates"
+quotes = ["We compare HyRe with BM25 alone, with the DPR retriever alone, and with a pointwise monoBERT reranker applied to the same hybrid candidates."]
+nodes = ["BM25 alone", "DPR retriever alone", "Pointwise monoBERT reranker"]
+
+[[checklist]]
+key = "code_availability"
+status = "found"
+value = "Code and trained checkpoints released (no link given in the text)"
+quotes = ["We release code and trained checkpoints."]
