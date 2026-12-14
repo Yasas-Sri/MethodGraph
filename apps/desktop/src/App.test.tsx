@@ -374,6 +374,46 @@ test("extraction runs, can be cancelled and resumed from the cache, then opens t
   );
 });
 
+test("re-extraction keeps an edited node and shows the merge report", async () => {
+  const backend = new MockBackend();
+  backend.parseDelayMs = 0;
+  await importPdf(backend);
+  await screen.findByRole("navigation", { name: "Outline" });
+  fireEvent.click(screen.getByRole("tab", { name: "Graph" }));
+  fireEvent.click(screen.getByRole("button", { name: "Run extraction" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open in Review" }, { timeout: 5000 }));
+
+  // Rename a node from the queue (it becomes edited).
+  const queue = screen.getByRole("region", { name: "Review queue" });
+  fireEvent.click(
+    within(queue).getAllByRole("button", { name: /^Passage splitting(?! →)/ })[0] as HTMLElement,
+  );
+  const inspector = screen.getByRole("complementary", { name: "Inspector" });
+  const name = await within(inspector).findByRole("textbox", { name: "Name" });
+  fireEvent.change(name, { target: { value: "Chunking" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  await within(inspector).findByText("edited");
+
+  fireEvent.click(screen.getByRole("button", { name: "Re-extract" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open in Review" }, { timeout: 5000 }));
+
+  const banner = await screen.findByRole("status", { name: "Merge report" });
+  // The candidate differs from the edited node only by name: kept, reported; the rest replaced.
+  expect(banner).toHaveTextContent(/1 kept · 55 replaced · 0 removed · 0 added/);
+  expect(
+    within(banner)
+      .getByText(/kept as you reviewed them/)
+      .closest("p"),
+  ).toHaveTextContent("Chunking");
+  expect(
+    within(screen.getByRole("complementary", { name: "Inspector" })).getByRole("textbox", {
+      name: "Name",
+    }),
+  ).toHaveValue("Chunking");
+  fireEvent.click(within(banner).getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByRole("status", { name: "Merge report" })).toBeNull();
+});
+
 test("extraction errors are shown", async () => {
   const backend = new MockBackend();
   backend.parseDelayMs = 0;

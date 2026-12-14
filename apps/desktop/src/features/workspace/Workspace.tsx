@@ -7,7 +7,7 @@ import { OutlineTab } from "../reader/OutlineTab";
 import { ReproducibilityTab } from "../reader/ReproducibilityTab";
 import type { LayoutFn } from "../reader/layout";
 import { useReaderStore } from "../reader/readerStore";
-import type { JobId, OpenProject, Parser, RunInfo } from "../../lib/backend/Backend";
+import type { JobId, MergeReport, OpenProject, Parser, RunInfo } from "../../lib/backend/Backend";
 import { useBackend } from "../../lib/backend/backendContext";
 import { backendError } from "../../lib/backend/errors";
 import { useJob } from "../jobs/useJob";
@@ -17,6 +17,7 @@ import { ExtractionPanel } from "../extraction/ExtractionPanel";
 import { ParseStatus, ParseWarnings } from "./ParsePanel";
 import { useGraphEditor } from "../editing/useGraphEditor";
 import { ValidationBar } from "../editing/ValidationBar";
+import { MergeBanner } from "../review/MergeBanner";
 import { ReviewQueue } from "../review/ReviewQueue";
 import { latestRunId } from "../review/reviewQueue";
 import type { Graph } from "../../lib/types/generated/graph";
@@ -45,6 +46,7 @@ export function Workspace({
   const job = useJob(parseJob?.id ?? null);
   const autoParsed = useRef(false);
   const [extracting, setExtracting] = useState(false);
+  const [mergeReport, setMergeReport] = useState<MergeReport | null>(null);
   const setGraph = useCallback((graph: Graph) => setProject((p) => p && { ...p, graph }), []);
   const editor = useGraphEditor(projectId, project?.graph ?? null, setGraph);
   const mode = useReaderStore((s) => s.mode);
@@ -87,6 +89,7 @@ export function Workspace({
         if (!live) return;
         setProject(p);
         setPdf(bytes);
+        setMergeReport(p.graph?.revision.merge_report ?? null); // a merge nobody has edited since
         if (!p.document) setTab("Outline"); // ui-spec §10: the outline shows parse progress
       })
       .catch((e: unknown) => live && setError(backendError(e).message));
@@ -189,15 +192,23 @@ export function Workspace({
                 </button>
               ))}
             </div>
+            {mode === "review" && mergeReport && project.graph && !extracting && (
+              <MergeBanner
+                report={mergeReport}
+                graph={project.graph}
+                onDismiss={() => setMergeReport(null)}
+              />
+            )}
             <div role="tabpanel" aria-label={tab} className="min-h-0 flex-1 overflow-auto">
               {/* The canvas stays mounted so expand state and viewport survive tab switches. */}
               <div className={tab === "Graph" ? "relative h-full" : "hidden"}>
-                {project.graph === null && extracting ? (
+                {extracting ? (
                   <ExtractionPanel
                     projectId={projectId}
                     onOpen={(p) => {
                       setProject(p);
                       setExtracting(false);
+                      setMergeReport(p.graph?.revision.merge_report ?? null);
                       setMode("review"); // a fresh candidate is all unreviewed
                     }}
                   />
@@ -274,6 +285,20 @@ export function Workspace({
             </section>
             {project.graph && mode === "review" && (
               <div className="max-h-[40%] shrink-0 overflow-y-auto border-t bg-white">
+                <div className="flex justify-end border-b px-4 py-1.5">
+                  <button
+                    type="button"
+                    disabled={extracting || project.document === null}
+                    title="Run extraction again; your reviewed and added items are kept"
+                    className="rounded border px-2 py-0.5 text-xs disabled:opacity-40"
+                    onClick={() => {
+                      setTab("Graph");
+                      setExtracting(true);
+                    }}
+                  >
+                    Re-extract
+                  </button>
+                </div>
                 <ReviewQueue graph={project.graph} run={run} onEdit={editor.edit} />
               </div>
             )}

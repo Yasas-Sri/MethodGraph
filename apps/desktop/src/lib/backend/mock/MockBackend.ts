@@ -334,7 +334,6 @@ export class MockBackend implements Backend {
   async startExtraction(projectId: string): Promise<ExtractionStarted> {
     const p = this.project(projectId);
     if (!p.document) fail("no_document", `project '${projectId}' has no parsed document yet`);
-    if (p.graph) fail("has_graph", `project '${projectId}' already has a graph`);
     if (isRemote(this.settings.provider.base_url) && !this.settings.remote_warning_acknowledged)
       fail("remote_not_confirmed", "Confirm the remote endpoint in Settings first.");
     const jobId = `job_m${nextJob++}`;
@@ -432,12 +431,16 @@ export class MockBackend implements Backend {
     const p = this.project(projectId);
     if (p.runs.get(runId)?.status !== "completed")
       fail("not_found", `no extraction run '${runId}' in project '${projectId}'`);
-    if (p.graph) fail("has_graph", `project '${projectId}' already has a graph`);
-    p.graph = structuredClone(hyreGraph) as unknown as Graph;
-    for (const x of [...p.graph.nodes, ...p.graph.edges]) {
+    const candidate = structuredClone(hyreGraph) as unknown as Graph;
+    for (const x of [...candidate.nodes, ...candidate.edges]) {
       x.review_status = "unreviewed"; // a fresh candidate, as the worker assembles it
       x.extraction_run_id = runId;
     }
+    if (p.graph) {
+      p.graph = mockMerge(p.graph, candidate, runId);
+      return p.graph.revision.merge_report as MergeReport;
+    }
+    p.graph = candidate;
     const added = [...p.graph.nodes.map((n) => n.id), ...p.graph.edges.map((e) => e.id)];
     return { kept: [], replaced: [], removed: [], added };
   }
@@ -492,4 +495,58 @@ export class MockBackend implements Backend {
   async readPdfBytes(projectId: string): Promise<Uint8Array> {
     return dataUrlToBytes(this.project(projectId).pdf);
   }
+}
+
+/**
+ * The §8 merge table (extraction-pipeline.md), matching by id: the mock's candidate is always
+ * the HyRe fixture, whose ids are stable. Rust (`graph/merge.rs`) matches by name like E5.
+ */
+function mockMerge(current: Graph, candidate: Graph, runId: string): Graph {
+  const report: MergeReport = { kept: [], replaced: [], removed: [], added: [] };
+  type Item = Graph["nodes"][number] | Graph["edges"][number];
+  const fold = <T extends Item>(old: T[], next: T[]): T[] => {
+    const byId = new Map(next.map((x) => [x.id, x]));
+    const out = old.flatMap((o) => {
+      const n = byId.get(o.id);
+      const keep = o.provenance === "user_added" || o.review_status !== "unreviewed"; // incl. rejected
+      if (keep) {
+        const differs =
+          n &&
+          JSON.stringify({ ...n, review_status: 0, extraction_run_id: 0 }) !==
+            JSON.stringify({ ...o, review_status: 0, extraction_run_id: 0 });
+        if (differs && o.review_status !== "rejected") report.kept.push(o.id);
+        return [o];
+      }
+      if (n) report.replaced.push(o.id);
+      else report.removed.push(o.id);
+      return n ? [n] : [];
+    });
+    const known = new Set(old.map((o) => o.id));
+    for (const n of next) {
+      if (known.has(n.id)) continue;
+      report.added.push(n.id);
+      out.push(n);
+    }
+    return out;
+  };
+  const nodes = fold(current.nodes, candidate.nodes);
+  const edges = fold(current.edges, candidate.edges);
+  const evidence = [
+    ...current.evidence,
+    ...candidate.evidence.filter((e) => !current.evidence.some((o) => o.id === e.id)),
+  ];
+  return {
+    ...current,
+    nodes,
+    edges,
+    evidence,
+    revision: {
+      number: current.revision.number + 1,
+      created_at: new Date().toISOString(),
+      reason: "re_extraction",
+      parent_revision: current.revision.number,
+      extraction_run_id: runId,
+      merge_report: report,
+    },
+  };
 }
