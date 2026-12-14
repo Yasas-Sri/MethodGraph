@@ -51,6 +51,18 @@ uv run pytest -m slow          # Docling parser tests
 
 **The first Docling parse downloads its models** (about 420 MB: the Egret-medium layout model and the table-structure model) from Hugging Face into `~/.cache/huggingface` (or `$HF_HOME`). It needs network access once and takes a few minutes. Later parses run offline. To fetch the models ahead of time, run `uv run pytest -m slow` once. OCR is off, so image-only PDFs are rejected with "No extractable text".
 
+## End-to-end test
+
+A Playwright journey runs the UI against the mock backend on the Vite dev server (no Tauri, no worker): open HyRe, expand a stage, click a node, check its evidence highlight, edit, undo, export.
+
+```bash
+cd apps/desktop
+pnpm exec playwright install chromium   # once
+pnpm test:e2e
+```
+
+To use a Chromium you already have, set `PLAYWRIGHT_CHROMIUM_PATH` to its executable.
+
 ## License
 
-Proposed: Apache-2.0 (add a `LICENSE` file before the first public commit).
+ Apache-2.0.
