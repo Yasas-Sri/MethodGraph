@@ -15,6 +15,7 @@ import { RemoteBadge } from "../settings/RemoteBadge";
 import { useSettingsStore } from "../settings/settingsStore";
 import { ExtractionPanel } from "../extraction/ExtractionPanel";
 import { ParseStatus, ParseWarnings } from "./ParsePanel";
+import { ExportControl } from "./ExportControl";
 import { useGraphEditor } from "../editing/useGraphEditor";
 import { ValidationBar } from "../editing/ValidationBar";
 import { MergeBanner } from "../review/MergeBanner";
@@ -155,7 +156,12 @@ export function Workspace({
           </span>
         )}
         {project?.graph && (
-          <div role="group" aria-label="Mode" className="ml-auto flex rounded border text-sm">
+          <div className="ml-auto">
+            <ExportControl projectId={projectId} />
+          </div>
+        )}
+        {project?.graph && (
+          <div role="group" aria-label="Mode" className="flex rounded border text-sm">
             {(["read", "review"] as const).map((m) => (
               <button
                 key={m}
