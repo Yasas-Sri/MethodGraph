@@ -342,7 +342,7 @@ test("extraction runs, can be cancelled and resumed from the cache, then opens t
   fireEvent.click(within(panel).getByRole("button", { name: "Resume" }));
   const summary = await within(panel).findByRole("region", { name: "Extraction summary" });
   expect(within(summary).getByText("Cache hits").nextSibling).toHaveTextContent("2");
-  expect(within(summary).getByText("Model calls").nextSibling).toHaveTextContent("7");
+  expect(within(summary).getByText("Model calls").nextSibling).toHaveTextContent("8");
   expect(within(summary).getByText("Quotes").nextSibling).toHaveTextContent(
     "24 exact · 0 fuzzy · 2 failed",
   );

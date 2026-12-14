@@ -255,12 +255,17 @@ fn extract_cancel_resume_and_promote_with_the_real_worker() {
     assert_eq!(result["kind"], "result", "{result}");
     let hits = result["result"]["cache_hits"].as_u64().unwrap();
     assert!(hits >= 2, "{result}");
-    assert_eq!(result["result"]["calls"], 7);
+    assert_eq!(
+        result["result"]["calls"], 8,
+        "5 node batches, stages, edges, checklist"
+    );
 
     let report = lib.promote(&id, &second).unwrap();
     assert!(!report.added.is_empty());
     let graph = lib.open_project(&id).unwrap().graph.unwrap();
     assert!(graph.nodes.iter().any(|n| n.id == "stage_training"));
+    // E9: the full checklist, accepted by the Rust validator (V011) at promotion.
+    assert_eq!(graph.reproducibility.len(), 19);
     assert_eq!(graph.revision.extraction_run_id.as_deref(), Some("run-002"));
 
     // Re-extraction (P4-05): edit a node, run again (all cached), promote → merge.

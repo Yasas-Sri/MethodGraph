@@ -146,13 +146,14 @@ interface MockProject {
   runs: Map<string, RunInfo>;
 }
 
-/** The real pipeline's progress stages for HyRe: 5 node batches, stages, edges = 7 calls. */
+/** The real pipeline's progress stages for HyRe: 5 node batches, stages, edges, checklist = 8 calls. */
 const EXTRACTION_STEPS: { stage: string; current: number; total: number | null; call: boolean }[] =
   [
     { stage: "select_passages", current: 0, total: null, call: false },
     ...[0, 1, 2, 3, 4].map((i) => ({ stage: "extract_nodes", current: i, total: 5, call: true })),
     { stage: "group_stages", current: 0, total: 1, call: true },
     { stage: "extract_edges", current: 0, total: 1, call: true },
+    { stage: "extract_reproducibility", current: 0, total: 1, call: true },
     { stage: "assemble", current: 0, total: 1, call: false },
   ];
 const EXTRACTION_CALLS = EXTRACTION_STEPS.filter((s) => s.call).length;

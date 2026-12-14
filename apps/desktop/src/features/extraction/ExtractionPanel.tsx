@@ -10,6 +10,7 @@ const STAGES = [
   ["extract_nodes", "Extract components"],
   ["group_stages", "Group into stages"],
   ["extract_edges", "Extract connections"],
+  ["extract_reproducibility", "Fill in the checklist"],
   ["assemble", "Assemble graph"],
 ] as const;
 
