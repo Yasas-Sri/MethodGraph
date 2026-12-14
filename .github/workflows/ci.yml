@@ -39,6 +39,15 @@ jobs:
       - run: pnpm -C apps/desktop install --frozen-lockfile
       - run: pnpm -C apps/desktop exec playwright install --with-deps chromium
       - run: pnpm -C apps/desktop test:e2e
+      # P5-02: the Mermaid export golden file must render (mmdc exits 1 on a parse error). Uses the
+      # runner's Chrome instead of downloading Puppeteer's.
+      - name: Mermaid export renders
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+        run: |
+          echo '{"executablePath":"/usr/bin/google-chrome","args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
+          npx -y @mermaid-js/mermaid-cli@11 -p "$RUNNER_TEMP/puppeteer.json" \
+            -i tests/fixtures/export/hyre-sample.mmd -o "$RUNNER_TEMP/hyre-sample.svg"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
