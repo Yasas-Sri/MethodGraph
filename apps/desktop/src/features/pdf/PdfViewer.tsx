@@ -1,8 +1,13 @@
-// PDF panel (docs/ui-spec.md §5): continuous scroll, zoom, text layer, evidence highlighting.
+// PDF panel (docs/ui-spec.md §5): continuous scroll, zoom, text layer, evidence highlighting,
+// and "Attach to…" for a text selection.
 
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { EditOp } from "../../lib/backend/editOps";
+import type { Document } from "../../lib/types/generated/document";
 import type { Evidence, Graph } from "../../lib/types/generated/graph";
+import { AttachPicker } from "./AttachPicker";
+import { manualEvidence, type PdfSelection } from "./manualEvidence";
 import { ownerOf, useReaderStore } from "../reader/readerStore";
 import { type Rect, type TextRun, locateQuote, toRuns } from "./locateQuote";
 import { type PDFDocumentProxy, type PDFPageProxy, TextLayer, loadPdf } from "./pdfjs";
@@ -16,15 +21,38 @@ interface Highlight {
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-/** `graph` is null before a project has one: the PDF still shows, with nothing to highlight. */
-export function PdfViewer({ bytes, graph }: { bytes: Uint8Array; graph: Graph | null }) {
+/** Where a selection's "Attach to…" button sits, and whether its picker is open. */
+interface Pending {
+  sel: PdfSelection;
+  at: { x: number; y: number };
+  picking: boolean;
+}
+
+/**
+ * `graph` is null before a project has one: the PDF still shows, with nothing to highlight.
+ * With `onEdit`, selected text can be attached to a node or edge as `manual` evidence.
+ */
+export function PdfViewer({
+  bytes,
+  graph,
+  document = null,
+  onEdit,
+}: {
+  bytes: Uint8Array;
+  graph: Graph | null;
+  document?: Document | null;
+  onEdit?: (ops: EditOp[]) => void;
+}) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(2); // index into ZOOMS
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   const runsCache = useRef(new Map<number, Promise<TextRun[]>>());
   const scroller = useRef<HTMLDivElement>(null);
-  const { focusedEvidenceId, focusSeq, setLocated, select, pdfJump } = useReaderStore();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const { focusedEvidenceId, focusSeq, setLocated, select, focusEvidence, pdfJump } =
+    useReaderStore();
   const scale = ZOOMS[zoom] ?? 1;
 
   useEffect(() => {
@@ -101,13 +129,71 @@ export function PdfViewer({ bytes, graph }: { bytes: Uint8Array; graph: Graph | 
   if (error) return <p className="p-4 text-sm text-red-700">Could not open the PDF: {error}</p>;
   if (!doc) return <p className="p-4 text-sm text-neutral-500">Loading PDF…</p>;
 
+  // ui-spec §5 Attach evidence: a selection within one page's text layer offers "Attach to…".
+  const onMouseUp = () => {
+    if (!graph || !onEdit) return;
+    const s = window.getSelection();
+    const range = s && !s.isCollapsed && s.rangeCount > 0 ? s.getRangeAt(0) : null;
+    const pageOf = (n: Node) =>
+      (n instanceof Element ? n : n.parentElement)?.closest<HTMLElement>("[data-page]");
+    const pageEl = range && pageOf(range.startContainer);
+    const text = s?.toString() ?? "";
+    if (
+      !range ||
+      !pageEl ||
+      pageEl !== pageOf(range.endContainer) ||
+      !pageEl.querySelector(".textLayer")?.contains(range.commonAncestorContainer) ||
+      !text.trim()
+    ) {
+      setPending((p) => (p?.picking ? p : null));
+      return;
+    }
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    if (rects.length === 0 || !wrapper.current) return;
+    const page = pageEl.getBoundingClientRect();
+    const wrap = wrapper.current.getBoundingClientRect();
+    const right = Math.max(...rects.map((r) => r.right));
+    const bottom = Math.max(...rects.map((r) => r.bottom));
+    setPending({
+      sel: {
+        page: Number(pageEl.dataset.page),
+        rect: {
+          x0: (Math.min(...rects.map((r) => r.left)) - page.left) / scale,
+          y0: (Math.min(...rects.map((r) => r.top)) - page.top) / scale,
+          x1: (right - page.left) / scale,
+          y1: (bottom - page.top) / scale,
+        },
+        text,
+      },
+      at: {
+        x: Math.max(0, Math.min(right - wrap.left, wrap.width - 330)),
+        y: Math.min(bottom - wrap.top + 4, wrap.height - 40),
+      },
+      picking: false,
+    });
+  };
+
+  const attach = (targetId: string) => {
+    if (!graph || !onEdit || !pending) return;
+    const evidence = manualEvidence(graph, document, pending.sel);
+    onEdit([{ op: "attach_evidence", target_id: targetId, evidence }]);
+    setPending(null);
+    window.getSelection()?.removeAllRanges();
+    select(
+      graph.nodes.some((n) => n.id === targetId)
+        ? { kind: "node", id: targetId }
+        : { kind: "edge", ids: [targetId] },
+    );
+    focusEvidence(evidence.id); // highlights once the graph with it comes back
+  };
+
   const onRegionClick = () => {
     const owner = highlight && graph && ownerOf(graph, highlight.evidence.id);
     if (owner) select(owner);
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div ref={wrapper} className="relative flex h-full flex-col">
       <div className="flex items-center gap-1 border-b bg-white px-2 py-1 text-sm">
         <span className="text-neutral-600">{doc.numPages} pages</span>
         <button
@@ -130,7 +216,12 @@ export function PdfViewer({ bytes, graph }: { bytes: Uint8Array; graph: Graph | 
           <Plus className="size-4" />
         </button>
       </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto bg-neutral-200 p-3">
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 overflow-auto bg-neutral-200 p-3"
+        onMouseUp={onMouseUp}
+        onScroll={() => setPending((p) => (p?.picking ? p : null))}
+      >
         {Array.from({ length: doc.numPages }, (_, i) => (
           <PdfPage
             key={i + 1}
@@ -142,6 +233,27 @@ export function PdfViewer({ bytes, graph }: { bytes: Uint8Array; graph: Graph | 
           />
         ))}
       </div>
+      {pending && graph && (
+        <div className="absolute z-20" style={{ left: pending.at.x, top: pending.at.y }}>
+          {pending.picking ? (
+            <AttachPicker
+              graph={graph}
+              quote={pending.sel.text.replace(/\s+/g, " ").trim()}
+              onPick={attach}
+              onCancel={() => setPending(null)}
+            />
+          ) : (
+            <button
+              type="button"
+              className="rounded bg-neutral-900 px-2 py-1 text-xs text-white shadow"
+              onMouseDown={(e) => e.preventDefault()} // keep the text selected
+              onClick={() => setPending({ ...pending, picking: true })}
+            >
+              Attach to…
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -178,6 +290,8 @@ function PdfPage(props: {
       cancelRender = () => task.cancel();
       text.current.replaceChildren();
       text.current.style.setProperty("--scale-factor", String(scale));
+      // pdf.js 6 sizes text-layer spans by this; its CSS only sets it under `.pdfViewer .page`.
+      text.current.style.setProperty("--total-scale-factor", String(scale));
       const layer = new TextLayer({
         textContentSource: p.streamTextContent(),
         container: text.current,

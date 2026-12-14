@@ -263,7 +263,14 @@ export function Workspace({
           {/* ui-spec §2: PDF on top, inspector below. */}
           <div className="flex w-[min(42rem,45%)] shrink-0 flex-col border-l">
             <section className="min-h-0 flex-[3]" aria-label="PDF">
-              {pdf && <PdfViewer bytes={pdf} graph={project.graph} />}
+              {pdf && (
+                <PdfViewer
+                  bytes={pdf}
+                  graph={project.graph}
+                  document={project.document}
+                  onEdit={editor.edit}
+                />
+              )}
             </section>
             {project.graph && mode === "review" && (
               <div className="max-h-[40%] shrink-0 overflow-y-auto border-t bg-white">

@@ -5,11 +5,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use methodgraph_lib::document::Document;
 use methodgraph_lib::graph::edit::{EditError, EditOp, apply_and_validate, apply_ops};
 use methodgraph_lib::graph::revisions::{
     CURRENT_FILE, DOCUMENT_FILE, GraphStore, REVISIONS_DIR, StoreError,
 };
 use methodgraph_lib::graph::types::{Graph, Provenance, ReviewStatus, RevisionReason};
+use methodgraph_lib::graph::validate::validate;
 use serde_json::{Value, json};
 
 fn repo() -> PathBuf {
@@ -430,4 +432,35 @@ fn a_parent_cycle_is_rejected_with_v007() {
             .starts_with("edit rejected: V007 parent cycle through"),
         "{err}"
     );
+}
+
+#[test]
+fn manual_evidence_from_a_pdf_selection_is_valid_and_supports_an_explicit_item() {
+    // The shape the UI's "Attach to…" sends: no block (selection outside every block), no offsets.
+    let g = fixture();
+    let evidence = json!({
+        "id": "ev_90", "kind": "manual", "block_id": null, "quote": "we use BM25",
+        "page": 1, "section": null, "char_start": null, "char_end": null,
+        "bbox": {"page": 1, "x0": 78.0, "y0": 490.0, "x1": 300.0, "y1": 502.0},
+        "verification": "manual"
+    });
+    let doc: Document = serde_json::from_slice(
+        &fs::read(repo().join("fixtures/papers/hyre-sample/normalized-document.json")).unwrap(),
+    )
+    .unwrap();
+    // Without its quote BM25 (explicit) breaks V009; the manual evidence must fix that.
+    let (g2, _) = apply_and_validate(
+        &g,
+        &ops(json!([
+            {"op": "update_node", "id": "comp_bm25", "patch": {"evidence_ids": []}},
+            {"op": "attach_evidence", "target_id": "comp_bm25", "evidence": evidence},
+        ])),
+        Some(&doc),
+    )
+    .unwrap();
+    assert_eq!(
+        node(&g2, "comp_bm25").evidence_ids,
+        vec!["ev_90".to_string()]
+    );
+    assert!(validate(&g2, Some(&doc)).errors.is_empty());
 }
