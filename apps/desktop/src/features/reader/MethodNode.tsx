@@ -13,11 +13,11 @@ export function MethodNode({ data, selected }: NodeProps<MethodFlowNode>) {
   const Icon = TYPE_ICON[node.type];
   return (
     <div
-      className={`relative flex h-full w-full items-center gap-2 px-3 text-sm shadow-sm ${nodeChrome(node)} ${selected ? "ring-2 ring-sky-500 ring-offset-2" : ""}`}
+      className={`relative flex h-full w-full items-center gap-2 px-3 text-[13px] shadow-[0_1px_2px_rgb(0_0_0/0.06)] ${nodeChrome(node)} ${selected ? "ring-2 ring-accent ring-offset-2 ring-offset-canvas" : ""}`}
       title={`${node.name} · ${node.type}${node.provenance === "inferred" ? " · inferred" : ""}`}
     >
       <Handle type="target" position={Position.Left} className={HANDLE} />
-      <Icon className="size-4 shrink-0" aria-label={node.type} />
+      <Icon className="size-4 shrink-0 text-ink-3" aria-label={node.type} />
       <span
         className={`line-clamp-2 min-w-0 flex-1 leading-tight ${node.review_status === "rejected" ? "line-through opacity-50" : ""}`}
       >

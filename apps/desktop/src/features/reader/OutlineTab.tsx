@@ -4,7 +4,7 @@ import { useReaderStore } from "./readerStore";
 
 export function OutlineTab({ document }: { document: Document | null }) {
   const jumpTo = useReaderStore((s) => s.jumpTo);
-  if (!document) return <p className="p-4 text-sm text-neutral-500">No parsed document yet.</p>;
+  if (!document) return <p className="p-4 text-ink-3">No parsed document yet.</p>;
   const blocks = new Map(document.blocks.map((b) => [b.id, b]));
 
   // First located block of the section or, for a heading-only section, of its first sub-section.
@@ -21,7 +21,7 @@ export function OutlineTab({ document }: { document: Document | null }) {
   };
 
   return (
-    <nav aria-label="Outline" className="p-4 text-sm">
+    <nav aria-label="Outline" className="p-4">
       <ul className="space-y-1">
         {document.sections.map((s) => {
           const target = where(s.id);
@@ -30,17 +30,13 @@ export function OutlineTab({ document }: { document: Document | null }) {
               <button
                 type="button"
                 disabled={!target}
-                className="text-left hover:underline disabled:text-neutral-400 disabled:no-underline"
+                className="text-left hover:underline disabled:text-ink-3 disabled:no-underline"
                 onClick={() => target && jumpTo(target.page, target.y)}
               >
                 {s.number ? `${s.number} ` : ""}
                 {s.heading}
               </button>
-              {s.role === "method" && (
-                <span className="ml-2 rounded bg-violet-100 px-1.5 text-xs text-violet-800">
-                  method
-                </span>
-              )}
+              {s.role === "method" && <span className="chip ml-2">method</span>}
             </li>
           );
         })}

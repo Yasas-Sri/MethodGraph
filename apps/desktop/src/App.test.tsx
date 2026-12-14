@@ -31,7 +31,7 @@ async function openHyre(backend = new MockBackend()) {
 
 test("opens a project from the library and shows its graph", async () => {
   await openHyre();
-  expect(screen.getByRole("heading", { name: "MethodGraph" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: /^HyRe:/ })).toBeInTheDocument();
 });
 
 test("clicking a node shows it in the inspector", async () => {
@@ -136,7 +136,7 @@ test("an edit the backend rejects is reported and not added to the undo stack", 
 
 test("Edit graph: add a stage, nest it, and a parent cycle is rejected with V007", async () => {
   const backend = await openHyre();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Edit graph" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit graph" }));
   fireEvent.doubleClick(document.querySelector(".react-flow__pane") as HTMLElement);
   const form = await screen.findByRole("form", { name: "Add node" });
   fireEvent.change(within(form).getByRole("combobox", { name: "Type" }), {
@@ -246,7 +246,7 @@ test("importing a PDF opens it with no graph; Build manually creates revision 1"
 test("back to the library closes the project", async () => {
   const backend = await openHyre();
   const close = vi.spyOn(backend, "closeProject");
-  fireEvent.click(screen.getByRole("button", { name: "← Library" }));
+  fireEvent.click(screen.getByRole("button", { name: "Library" }));
   expect(await screen.findByRole("list", { name: "Projects" })).toBeInTheDocument();
   expect(close).toHaveBeenCalledWith("hyre_sample");
 });
@@ -333,9 +333,7 @@ test("extraction runs, can be cancelled and resumed from the cache, then opens t
   fireEvent.click(screen.getByRole("button", { name: "Run extraction" }));
   const panel = await screen.findByRole("region", { name: "Extraction" });
   await within(panel).findByText("2 / 5");
-  expect(within(panel).getByRole("listitem", { name: /Select passages/ })).toHaveTextContent(
-    "done",
-  );
+  expect(within(panel).getByRole("listitem", { name: "Select passages: done" })).toBeVisible();
   fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
   expect(await within(panel).findByRole("alert")).toHaveTextContent("Extraction was cancelled.");
 

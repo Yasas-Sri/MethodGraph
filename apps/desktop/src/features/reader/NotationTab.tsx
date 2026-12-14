@@ -12,12 +12,11 @@ export function NotationTab({ graph }: { graph: Graph }) {
     .flatMap((n) => n.notation.map((s) => ({ ...s, node: n })))
     .sort((a, b) => sortKey(a.symbol).localeCompare(sortKey(b.symbol)));
 
-  if (rows.length === 0)
-    return <p className="p-4 text-sm text-neutral-500">No notation in this graph.</p>;
+  if (rows.length === 0) return <p className="p-4 text-ink-3">No notation in this graph.</p>;
   return (
     <div className="h-full overflow-auto p-4">
-      <table className="w-full border-collapse bg-white text-sm">
-        <thead className="text-left text-xs text-neutral-500 uppercase">
+      <table className="w-full border-collapse bg-surface">
+        <thead className="text-left text-xs text-ink-3 uppercase">
           <tr>
             <th className="border-b p-2">Symbol</th>
             <th className="border-b p-2">Meaning</th>
@@ -35,7 +34,7 @@ export function NotationTab({ graph }: { graph: Graph }) {
               <td className="border-b p-2">
                 <button
                   type="button"
-                  className="text-sky-700 hover:underline"
+                  className="text-accent hover:underline"
                   onClick={() => select({ kind: "node", id: r.node.id })}
                 >
                   {r.node.name}
@@ -46,7 +45,7 @@ export function NotationTab({ graph }: { graph: Graph }) {
                   <button
                     key={id}
                     type="button"
-                    className="text-sky-700 hover:underline"
+                    className="text-accent hover:underline"
                     onClick={() => focusEvidence(id)}
                   >
                     Show source

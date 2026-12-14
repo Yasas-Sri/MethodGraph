@@ -38,8 +38,8 @@ test("open, explore, check evidence, edit, undo, export", async ({ page }) => {
   await expect(name).toHaveValue("BM25 sparse retriever");
 
   // Export (the mock writes nothing and returns the path the real exporter will use).
-  await page.getByRole("combobox", { name: "Export format" }).selectOption("mermaid");
   await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitem", { name: /^Mermaid/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Exported to" })).toContainText(
     "graph.mmd",
   );

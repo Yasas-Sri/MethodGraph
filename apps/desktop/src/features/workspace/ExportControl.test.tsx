@@ -11,10 +11,8 @@ test("export shows where the file went", async () => {
       <ExportControl projectId={HYRE_PROJECT_ID} />
     </BackendProvider>,
   );
-  fireEvent.change(screen.getByRole("combobox", { name: "Export format" }), {
-    target: { value: "dot" },
-  });
   fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^DOT/ }));
   expect(await screen.findByRole("status")).toHaveTextContent(/Exported to .*graph\.dot$/);
 });
 
@@ -33,6 +31,7 @@ test("the export follows the canvas's phase filter", async () => {
     </BackendProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^JSON/ }));
   await screen.findByRole("status");
   expect(calls).toEqual([[HYRE_PROJECT_ID, "json", "training"]]);
   useReaderStore.getState().setPhase("all");

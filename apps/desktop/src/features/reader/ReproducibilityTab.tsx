@@ -1,13 +1,14 @@
 // Reproducibility tab (docs/ui-spec.md §6).
+import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import type { Graph } from "../../lib/types/generated/graph";
 import { checklistMarkdown, itemLabel, STATUS_MARK, summary } from "./checklist";
 import { useReaderStore } from "./readerStore";
 
 const STATUS_STYLE = {
-  found: "text-emerald-700",
-  partial: "text-amber-700",
-  not_found: "text-red-700",
+  found: "bg-ok-soft text-ok",
+  partial: "bg-warn-soft text-warn",
+  not_found: "bg-danger-soft text-danger",
 };
 
 export function ReproducibilityTab({ graph }: { graph: Graph }) {
@@ -25,10 +26,12 @@ export function ReproducibilityTab({ graph }: { graph: Graph }) {
     );
 
   return (
-    <div className="h-full overflow-auto p-4">
-      <div className="mb-3 flex items-center gap-4 text-sm">
-        <strong data-testid="checklist-summary">{summary(graph.reproducibility)}</strong>
-        <label className="flex items-center gap-1">
+    <div className="h-full overflow-auto px-5 py-4">
+      <div className="mb-3 flex items-center gap-4">
+        <strong data-testid="checklist-summary" className="font-semibold">
+          {summary(graph.reproducibility)}
+        </strong>
+        <label className="flex items-center gap-1.5 text-ink-2">
           <input
             type="checkbox"
             checked={gapsOnly}
@@ -36,16 +39,13 @@ export function ReproducibilityTab({ graph }: { graph: Graph }) {
           />
           Show only gaps
         </label>
-        <button
-          type="button"
-          className="ml-auto rounded border bg-white px-2 py-1"
-          onClick={() => void copy()}
-        >
+        <button type="button" className="btn ml-auto" onClick={() => void copy()}>
+          {copied ? <Check /> : <Copy />}
           {copied ? "Copied" : "Copy as Markdown"}
         </button>
       </div>
-      <table className="w-full border-collapse bg-white text-sm">
-        <thead className="text-left text-xs text-neutral-500 uppercase">
+      <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-lg border border-line bg-surface [&_tr:last-child>td]:border-b-0">
+        <thead className="eyebrow bg-canvas/60 text-left">
           <tr>
             <th className="border-b p-2">Item</th>
             <th className="border-b p-2">Status</th>
@@ -58,8 +58,8 @@ export function ReproducibilityTab({ graph }: { graph: Graph }) {
           {items.map((c, i) => (
             <tr key={`${c.key}-${i}`} className="align-top">
               <td className="border-b p-2 font-medium">{itemLabel(c)}</td>
-              <td className={`border-b p-2 whitespace-nowrap ${STATUS_STYLE[c.status]}`}>
-                {STATUS_MARK[c.status]}
+              <td className="border-b p-2 whitespace-nowrap">
+                <span className={`chip ${STATUS_STYLE[c.status]}`}>{STATUS_MARK[c.status]}</span>
               </td>
               <td className="border-b p-2">{c.value ?? "—"}</td>
               <td className="border-b p-2 whitespace-nowrap">
@@ -67,7 +67,7 @@ export function ReproducibilityTab({ graph }: { graph: Graph }) {
                   <button
                     key={id}
                     type="button"
-                    className="mr-1 mb-1 rounded bg-sky-50 px-1.5 text-sky-700 hover:bg-sky-100"
+                    className="mr-1 mb-1 rounded-[3px] bg-accent-soft px-1.5 text-xs font-medium text-accent hover:bg-[#d6e3f1]"
                     onClick={() => focusEvidence(id)}
                   >
                     p. {page.get(id) ?? "?"}
@@ -79,7 +79,7 @@ export function ReproducibilityTab({ graph }: { graph: Graph }) {
                   <button
                     key={id}
                     type="button"
-                    className="mr-2 text-left text-sky-700 hover:underline"
+                    className="mr-2 text-left text-accent hover:underline"
                     onClick={() => select({ kind: "node", id })}
                   >
                     {name.get(id) ?? id}

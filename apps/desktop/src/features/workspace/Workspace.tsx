@@ -1,3 +1,4 @@
+import { ChevronLeft, RefreshCw, Waypoints } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PdfViewer } from "../pdf/PdfViewer";
 import { GraphCanvas } from "../reader/GraphCanvas";
@@ -140,34 +141,29 @@ export function Workspace({
   }
 
   return (
-    <div className="flex h-screen flex-col bg-neutral-50 text-neutral-900">
-      <header className="flex items-center gap-3 border-b bg-white px-4 py-2">
-        <button
-          type="button"
-          className="text-sm text-neutral-600 hover:underline"
-          onClick={() => void close()}
-        >
-          ← Library
+    <div className="flex h-screen flex-col">
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-surface pr-3 pl-2">
+        <button type="button" className="btn btn-ghost" onClick={() => void close()}>
+          <ChevronLeft />
+          Library
         </button>
-        <h1 className="text-base font-semibold">MethodGraph</h1>
+        <span className="h-4 w-px bg-line" aria-hidden />
         {project && (
-          <span className="truncate text-sm text-neutral-600">
+          <h1
+            className="min-w-0 flex-1 truncate px-1 text-[13px] font-semibold"
+            title={project.project.paperTitle ?? project.project.name}
+          >
             {project.project.paperTitle ?? project.project.name}
-          </span>
+          </h1>
         )}
+        <RemoteBadge />
         {project?.graph && (
-          <div className="ml-auto">
-            <ExportControl projectId={projectId} />
-          </div>
-        )}
-        {project?.graph && (
-          <div role="group" aria-label="Mode" className="flex rounded border text-sm">
+          <div role="group" aria-label="Mode" className="seg">
             {(["read", "review"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 aria-pressed={mode === m}
-                className={`px-3 py-1 ${mode === m ? "bg-neutral-900 text-white" : "text-neutral-700"}`}
                 onClick={() => {
                   setMode(m);
                   if (m === "review") setTab("Graph");
@@ -178,20 +174,24 @@ export function Workspace({
             ))}
           </div>
         )}
-        <RemoteBadge />
+        {project?.graph && <ExportControl projectId={projectId} />}
       </header>
-      {error && <p className="p-4 text-red-700">{error}</p>}
+      {error && (
+        <p role="alert" className="border-b border-line bg-danger-soft px-4 py-2 text-danger">
+          {error}
+        </p>
+      )}
       {project && (
         <div className="flex min-h-0 flex-1">
           <main className="flex min-w-0 flex-1 flex-col">
-            <div role="tablist" className="flex gap-1 border-b bg-white px-2 text-sm">
+            <div role="tablist" className="flex shrink-0 border-b border-line bg-surface px-1">
               {TABS.map((t) => (
                 <button
                   key={t}
                   type="button"
                   role="tab"
                   aria-selected={tab === t}
-                  className={`border-b-2 px-3 py-1.5 ${tab === t ? "border-neutral-900 font-medium" : "border-transparent text-neutral-600"}`}
+                  className="tab"
                   onClick={() => setTab(t)}
                 >
                   {t}
@@ -233,7 +233,7 @@ export function Workspace({
                       onEdit={editor.edit}
                     />
                     {project.graph.nodes.length === 0 && (
-                      <p className="pointer-events-none absolute top-1/2 right-64 left-0 px-4 text-center text-sm text-neutral-500">
+                      <p className="pointer-events-none absolute top-1/2 right-0 left-0 px-4 text-center text-ink-3">
                         The graph is empty. Turn on Edit graph, then double-click to add a node.
                       </p>
                     )}
@@ -241,7 +241,7 @@ export function Workspace({
                 )}
               </div>
               {(tab === "Reproducibility" || tab === "Notation") && project.graph === null && (
-                <p className="p-4 text-sm text-neutral-500">No graph yet.</p>
+                <p className="p-6 text-ink-3">No graph yet.</p>
               )}
               {tab === "Reproducibility" && project.graph && (
                 <ReproducibilityTab graph={project.graph} />
@@ -278,7 +278,7 @@ export function Workspace({
             <ValidationBar error={editor.error} warnings={editor.warnings} />
           </main>
           {/* ui-spec §2: PDF on top, inspector below. */}
-          <div className="flex w-[min(42rem,45%)] shrink-0 flex-col border-l">
+          <div className="flex w-[min(40rem,42%)] shrink-0 flex-col border-l border-line bg-surface">
             <section className="min-h-0 flex-[3]" aria-label="PDF">
               {pdf && (
                 <PdfViewer
@@ -290,18 +290,20 @@ export function Workspace({
               )}
             </section>
             {project.graph && mode === "review" && (
-              <div className="max-h-[40%] shrink-0 overflow-y-auto border-t bg-white">
-                <div className="flex justify-end border-b px-4 py-1.5">
+              <div className="max-h-[40%] shrink-0 overflow-y-auto border-t border-line bg-surface">
+                <div className="panel-bar justify-between">
+                  <span className="eyebrow">Review</span>
                   <button
                     type="button"
                     disabled={extracting || project.document === null}
                     title="Run extraction again; your reviewed and added items are kept"
-                    className="rounded border px-2 py-0.5 text-xs disabled:opacity-40"
+                    className="btn btn-sm"
                     onClick={() => {
                       setTab("Graph");
                       setExtracting(true);
                     }}
                   >
+                    <RefreshCw />
                     Re-extract
                   </button>
                 </div>
@@ -309,7 +311,7 @@ export function Workspace({
               </div>
             )}
             <aside
-              className="min-h-0 flex-[2] overflow-y-auto border-t bg-white"
+              className="min-h-0 flex-[2] overflow-y-auto border-t border-line bg-surface"
               aria-label="Inspector"
             >
               {project.graph && (
@@ -335,24 +337,27 @@ function EmptyGraph({
   return (
     <section
       aria-label="No graph yet"
-      className="m-auto flex max-w-md flex-col items-center gap-3 p-8 text-center"
+      className="mx-auto flex h-full max-w-sm flex-col items-center justify-center gap-3 p-8 text-center"
     >
-      <h2 className="text-lg font-semibold">No graph yet</h2>
-      <p className="text-sm text-neutral-600">
+      <span className="mb-1 flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-ink-3">
+        <Waypoints className="size-5" />
+      </span>
+      <h2 className="text-[15px] font-semibold">No graph yet</h2>
+      <p className="text-ink-2">
         Extract the methodology from the paper with a language model, or start an empty graph and
         build it yourself.
       </p>
-      <div className="flex gap-2">
+      <div className="mt-2 flex gap-2">
         <button
           type="button"
           disabled={!canExtract}
           title={canExtract ? undefined : "Extraction needs the parsed document"}
-          className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
+          className="btn btn-primary"
           onClick={onExtract}
         >
           Run extraction
         </button>
-        <button type="button" className="rounded border px-3 py-1.5 text-sm" onClick={onBuild}>
+        <button type="button" className="btn" onClick={onBuild}>
           Build manually
         </button>
       </div>

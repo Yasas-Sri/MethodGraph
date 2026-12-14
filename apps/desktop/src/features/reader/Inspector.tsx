@@ -29,7 +29,7 @@ export function Inspector({
 
 function Selected({ graph, selection }: { graph: Graph; selection: Selection }) {
   if (!selection) {
-    return <p className="p-4 text-sm text-neutral-500">Select a node or edge to inspect it.</p>;
+    return <p className="p-4 text-ink-3">Select a node or edge to inspect it.</p>;
   }
   if (selection.kind === "node") {
     const node = graph.nodes.find((n) => n.id === selection.id);
@@ -72,7 +72,7 @@ function TextField({
     "aria-label": label,
     value: draft,
     placeholder,
-    className: `w-full rounded border border-transparent bg-transparent px-1 hover:border-neutral-300 focus:border-neutral-500 focus:bg-white focus:outline-none ${className}`,
+    className: `w-full rounded-md border border-transparent bg-transparent px-1.5 py-0.5 transition-colors hover:border-line focus:border-accent focus:bg-surface focus:shadow-[0_0_0_3px_rgb(44_93_143/0.15)] focus:outline-none ${className}`,
     onChange: (e: { target: { value: string } }) => setDraft(e.target.value),
     onBlur: commit,
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -103,7 +103,7 @@ function Picker<T extends string>({
     <select
       aria-label={label}
       value={value}
-      className="rounded bg-neutral-100 px-1 py-0.5 text-xs"
+      className="field field-sm"
       onChange={(e) => onPick(e.target.value as T)}
     >
       {options.map((o) => (
@@ -129,7 +129,7 @@ function NoteSection({
   if (!edit) {
     return note ? (
       <Section title="Note">
-        <p className="text-sm whitespace-pre-wrap">{note}</p>
+        <p className="whitespace-pre-wrap">{note}</p>
       </Section>
     ) : null;
   }
@@ -141,7 +141,7 @@ function NoteSection({
         multiline
         value={note ?? ""}
         placeholder="Add a note"
-        className="text-sm"
+
         onCommit={(v) => patch({ user_note: v.trim() ? v : null })}
       />
     </Section>
@@ -150,19 +150,15 @@ function NoteSection({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t px-4 py-3" aria-label={title}>
-      <h3 className="mb-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
-        {title}
-      </h3>
+    <section className="border-t border-line px-4 py-3" aria-label={title}>
+      <h3 className="eyebrow mb-2">{title}</h3>
       {children}
     </section>
   );
 }
 
 function Chip({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <span className={`rounded bg-neutral-100 px-1.5 py-0.5 text-xs ${className}`}>{children}</span>
-  );
+  return <span className={`chip ${className}`}>{children}</span>;
 }
 
 function nodeName(graph: Graph, id: string): string {
@@ -181,7 +177,7 @@ function EvidenceLink({ graph, ids }: { graph: Graph; ids: string[] }) {
   return (
     <button
       type="button"
-      className="rounded p-0.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+      className="rounded p-0.5 text-ink-3 hover:bg-subtle hover:text-ink"
       title={`“${first.quote}”`}
       aria-label="Show source"
       onClick={() => focusEvidence(first.id)}
@@ -192,10 +188,10 @@ function EvidenceLink({ graph, ids }: { graph: Graph; ids: string[] }) {
 }
 
 const VERIFICATION_STYLE: Record<Evidence["verification"], string> = {
-  exact: "bg-emerald-100 text-emerald-800",
-  fuzzy: "bg-sky-100 text-sky-800",
-  manual: "bg-violet-100 text-violet-800",
-  failed: "bg-red-100 text-red-800",
+  exact: "bg-ok-soft text-ok",
+  fuzzy: "bg-accent-soft text-accent",
+  manual: "bg-subtle text-ink-2",
+  failed: "bg-danger-soft text-danger",
 };
 
 function EvidenceCard({ ev }: { ev: Evidence }) {
@@ -206,24 +202,24 @@ function EvidenceCard({ ev }: { ev: Evidence }) {
       <button
         type="button"
         data-testid="evidence-card"
-        className="w-full rounded border bg-white p-2 text-left text-sm hover:border-neutral-500"
+        className="w-full rounded-md border border-line bg-surface p-2.5 text-left transition-colors hover:border-line-strong hover:bg-canvas/50"
         onClick={() => focusEvidence(ev.id)}
       >
-        <span className="mb-1 flex items-center gap-2 text-xs text-neutral-500">
+        <span className="mb-1 flex items-center gap-2 text-xs text-ink-3">
           <span className="truncate">
             {ev.section ?? "unknown section"} ·{" "}
             {ev.page !== null ? `p. ${ev.page}` : "page unknown"}
           </span>
-          <span className={`ml-auto rounded px-1.5 ${VERIFICATION_STYLE[ev.verification]}`}>
+          <span className={`chip ml-auto ${VERIFICATION_STYLE[ev.verification]}`}>
             {ev.verification}
           </span>
         </span>
-        <q className="text-neutral-800">{ev.quote}</q>
+        <q className="font-serif text-[13.5px] leading-snug text-ink">{ev.quote}</q>
         {located === "approximate" && (
-          <span className="mt-1 block text-xs text-amber-700">approximate location</span>
+          <span className="mt-1 block text-xs text-warn">approximate location</span>
         )}
         {located === "unknown" && ev.page !== null && (
-          <span className="mt-1 block text-xs text-amber-700">location unknown</span>
+          <span className="mt-1 block text-xs text-warn">location unknown</span>
         )}
       </button>
     </li>
@@ -243,8 +239,8 @@ function EvidenceSection({ graph, ids }: { graph: Graph; ids: string[] }) {
         ))}
       </ul>
       {failed.length > 0 && (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-red-700">
+        <details className="mt-2">
+          <summary className="cursor-pointer text-danger">
             Unverified quotes ({failed.length})
           </summary>
           <ul className="mt-2 space-y-2">
@@ -305,8 +301,10 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
   return (
     <article aria-label={`Inspector: ${node.name}`}>
       <header className="px-4 py-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          <Icon className="size-4 shrink-0" aria-hidden />
+        <h2 className="flex items-center gap-2.5 text-[15px] leading-snug font-semibold">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-ink-2">
+            <Icon className="size-4" aria-hidden />
+          </span>
           {edit ? (
             <TextField
               key={`${node.id}:${node.name}`}
@@ -318,7 +316,7 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
             node.name
           )}
         </h2>
-        <div className="mt-2 flex flex-wrap items-center gap-1">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1">
           <Chip>{node.type}</Chip>
           {edit ? (
             <Picker
@@ -336,7 +334,7 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
             />
           ) : (
             node.contribution === "novel" && (
-              <Chip className="bg-violet-100 text-violet-800">novel ★</Chip>
+              <Chip className="bg-novel-soft text-novel">novel ★</Chip>
             )
           )}
           {node.contribution === "reused" && (
@@ -358,12 +356,12 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
         </div>
         {edit && editingGraph && (
           // The keyboard way to re-parent (ui-spec §11); the canvas way is dragging onto a stage.
-          <label className="mt-2 flex items-center gap-2 text-xs text-neutral-600">
+          <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
             Stage
             <select
               aria-label="Stage"
               value={node.parent_id ?? ""}
-              className="rounded bg-neutral-100 px-1 py-0.5"
+              className="field field-sm"
               onChange={(e) => patch({ parent_id: e.target.value || null })}
             >
               <option value="">(none)</option>
@@ -387,14 +385,14 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
             multiline
             value={node.description}
             placeholder="Add a description"
-            className="text-sm"
+
             onCommit={(description) => patch({ description })}
           />
         </Section>
       ) : (
         node.description && (
           <Section title="Description">
-            <p className="text-sm">{node.description}</p>
+            <p>{node.description}</p>
           </Section>
         )
       )}
@@ -405,11 +403,11 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
         outgoing.length > 0) && (
         <Section title="Inputs → Outputs">
           {(node.inputs.length > 0 || node.outputs.length > 0) && (
-            <p className="mb-2 text-sm">
+            <p className="mb-2">
               {node.inputs.join(", ") || "—"} → {node.outputs.join(", ") || "—"}
             </p>
           )}
-          <ul className="space-y-1 text-sm text-neutral-700">
+          <ul className="space-y-1 text-ink-2">
             {incoming.map((e) => edgeRow(e, "in"))}
             {outgoing.map((e) => edgeRow(e, "out"))}
           </ul>
@@ -418,13 +416,13 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
 
       {node.attributes.length > 0 && (
         <Section title="Attributes">
-          <table className="w-full text-sm">
+          <table className="w-full">
             <tbody>
               {node.attributes.map((a) => {
                 const quote = evidenceById(graph, a.evidence_ids)[0]?.quote;
                 return (
                   <tr key={`${a.key}=${String(a.value)}`} title={quote ? `“${quote}”` : undefined}>
-                    <td className="w-px py-0.5 pr-2 whitespace-nowrap text-neutral-600">
+                    <td className="w-px py-0.5 pr-2 whitespace-nowrap text-ink-2">
                       {symbols.has(`\\${a.key}`) ? <TexSymbol tex={`\\${a.key}`} /> : a.key}
                     </td>
                     <td className="py-0.5">
@@ -444,7 +442,7 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
 
       {node.notation.length > 0 && (
         <Section title="Notation">
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1">
             {node.notation.map((s) => (
               <li key={s.symbol} className="flex items-baseline gap-2" data-testid="notation-row">
                 <TexSymbol tex={s.symbol} />
@@ -458,11 +456,11 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
 
       {node.missing.length > 0 && (
         <Section title="Missing details">
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1">
             {node.missing.map((m) => (
               <li
                 key={m.field}
-                className="flex gap-2 rounded bg-amber-50 p-1.5 text-amber-900"
+                className="flex gap-2 rounded bg-warn-soft p-1.5 text-warn"
                 data-testid="missing-row"
               >
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -480,7 +478,7 @@ function NodeInspector({ graph, node }: { graph: Graph; node: Node }) {
 
       {children.length > 0 && (
         <Section title="Children">
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1">
             {children.map((c) => {
               const ChildIcon = TYPE_ICON[c.type];
               return (
@@ -521,8 +519,8 @@ function EdgeInspector({ graph, edge }: { graph: Graph; edge: Edge }) {
   return (
     <article aria-label={`Inspector: edge ${edge.id}`}>
       <header className="px-4 py-3">
-        <h2 className="text-base font-semibold">{EDGE_TAG[edge.type]}</h2>
-        <p className="mt-1 text-sm">
+        <h2 className="text-[15px] font-semibold">{EDGE_TAG[edge.type]}</h2>
+        <p className="mt-1">
           {endpoint(edge.source)} → {endpoint(edge.target)}
         </p>
         <div className="mt-2 flex flex-wrap gap-1">
@@ -532,7 +530,7 @@ function EdgeInspector({ graph, edge }: { graph: Graph; edge: Edge }) {
       </header>
       {edge.label && (
         <Section title="Label">
-          <p className="text-sm">{edge.label}</p>
+          <p>{edge.label}</p>
         </Section>
       )}
       <EvidenceSection graph={graph} ids={edge.evidence_ids} />

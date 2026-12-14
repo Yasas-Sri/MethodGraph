@@ -79,10 +79,7 @@ export function nodeChrome(node: Node): string {
         ? "border-dotted"
         : "border-solid";
   const weight =
-    node.contribution === "novel" ? "border-2 border-violet-600" : "border border-neutral-400";
-  const fill =
-    node.contribution === "reused"
-      ? "bg-neutral-100 text-neutral-600"
-      : "bg-white text-neutral-900";
+    node.contribution === "novel" ? "border-[1.5px] border-novel" : "border border-line-strong";
+  const fill = node.contribution === "reused" ? "bg-subtle text-ink-2" : "bg-surface text-ink";
   return `${SHAPE[node.type]} ${style} ${weight} ${fill}`;
 }

@@ -17,20 +17,20 @@ export function StageNode({ data, selected }: NodeProps<StageFlowNode>) {
   const Chevron = view.collapsed ? ChevronRight : ChevronDown;
   return (
     <div
-      className={`flex h-full w-full flex-col ${nodeChrome(node)} ${view.collapsed ? "shadow" : "!bg-neutral-50/60"} ${selected ? "ring-2 ring-sky-500 ring-offset-2" : ""}`}
+      className={`flex h-full w-full flex-col ${nodeChrome(node)} ${view.collapsed ? "shadow-[0_1px_3px_rgb(0_0_0/0.08)]" : "!bg-surface/50"} ${selected ? "ring-2 ring-accent ring-offset-2 ring-offset-canvas" : ""}`}
     >
       <Handle type="target" position={Position.Left} className={HANDLE} />
-      <div className="flex items-center gap-2 rounded-t-[inherit] border-b border-neutral-300 bg-neutral-100 px-2 py-1.5 text-sm font-semibold">
+      <div className="flex items-center gap-1.5 rounded-t-[inherit] border-b border-line bg-subtle px-1.5 py-1.5 text-[13px] font-semibold">
         <button
           type="button"
-          className="nodrag rounded p-0.5 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-violet-600"
+          className="nodrag rounded p-0.5 text-ink-3 hover:bg-line hover:text-ink"
           onClick={() => onToggle(node.id)}
           aria-label={`${view.collapsed ? "Expand" : "Collapse"} ${node.name}`}
           aria-expanded={!view.collapsed}
         >
           <Chevron className="size-4" />
         </button>
-        <Icon className="size-4 shrink-0" aria-label={node.type} />
+        <Icon className="size-4 shrink-0 text-ink-3" aria-label={node.type} />
         <span
           className={`line-clamp-2 min-w-0 flex-1 leading-tight ${node.review_status === "rejected" ? "line-through opacity-50" : ""}`}
         >
@@ -39,7 +39,7 @@ export function StageNode({ data, selected }: NodeProps<StageFlowNode>) {
         <NodeBadges view={view} />
       </div>
       {view.collapsed && (
-        <div className="px-3 py-1 text-xs text-neutral-600">
+        <div className="px-3 py-1 text-xs text-ink-3">
           {view.childCount} {view.childCount === 1 ? "item" : "items"}
         </div>
       )}

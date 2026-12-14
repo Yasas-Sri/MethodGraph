@@ -7,8 +7,16 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  getNodesBounds,
   useReactFlow,
 } from "@xyflow/react";
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  PencilRuler,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EditOp } from "../../lib/backend/editOps";
 import type { EdgeType, Graph, NodeType } from "../../lib/types/generated/graph";
@@ -81,6 +89,10 @@ const EDGE_TYPES: EdgeType[] = [
 
 type Picker = { kind: "node" } | { kind: "edge"; source: string; target: string };
 
+/** Below this zoom node names get too small to read (13 px text → about 9 px). */
+const READABLE_ZOOM = 0.7;
+const EDGE_PAD = 32;
+
 const PHASES: [PhaseFilter, string][] = [
   ["all", "All"],
   ["training", "Training"],
@@ -143,15 +155,45 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
   }, [layout, view]);
 
   // Tiling window managers resize the window after first paint; keep the graph in view.
-  const { fitView, screenToFlowPosition } = useReactFlow();
+  const { fitView, getNodes, setViewport, screenToFlowPosition } = useReactFlow();
+  const canvasBox = useRef<HTMLDivElement>(null);
+
+  // The whole graph when it fits at a readable size; otherwise a readable zoom starting from the
+  // left, where the pipeline begins (graphs are laid out left to right and are often wide).
+  const overview = useCallback(
+    (duration = 0) => {
+      const width = canvasBox.current?.clientWidth ?? 0;
+      const height = canvasBox.current?.clientHeight ?? 0;
+      const nodes = getNodes();
+      if (nodes.length === 0) return;
+      const b = getNodesBounds(nodes);
+      const fit = Math.min((width - 2 * EDGE_PAD) / b.width, (height - 2 * EDGE_PAD) / b.height);
+      if (!(fit > 0) || fit >= READABLE_ZOOM) {
+        void fitView({ padding: 0.1, maxZoom: 1, duration });
+        return;
+      }
+      const zoom = READABLE_ZOOM;
+      const y = Math.min(EDGE_PAD - b.y * zoom, height / 2 - (b.y + b.height / 2) * zoom);
+      void setViewport({ x: EDGE_PAD - b.x * zoom, y, zoom }, { duration });
+    },
+    [getNodes, fitView, setViewport],
+  );
+
+  // First layout: show the overview once the nodes are in the flow.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!laidOut || opened.current) return;
+    opened.current = true;
+    requestAnimationFrame(() => overview());
+  }, [laidOut, overview]);
 
   // A phase change reshapes the graph: fit it once the new layout arrives.
   const fittedPhase = useRef(phase);
   useEffect(() => {
     if (laidOut?.view !== view || fittedPhase.current === phase) return;
     fittedPhase.current = phase;
-    void fitView({ padding: 0.1, duration: 300 });
-  }, [laidOut, view, phase, fitView]);
+    overview(300);
+  }, [laidOut, view, phase, overview]);
 
   // Search result: once it is laid out, bring it into view.
   useEffect(() => {
@@ -160,10 +202,10 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
     void fitView({ nodes: [{ id: centerOn.id }], maxZoom: 1.25, padding: 0.4, duration: 300 });
   }, [centerOn, laidOut, fitView]);
   useEffect(() => {
-    const refit = () => void fitView({ padding: 0.1 });
+    const refit = () => overview();
     window.addEventListener("resize", refit);
     return () => window.removeEventListener("resize", refit);
-  }, [fitView]);
+  }, [overview]);
 
   const toggle = useCallback((id: string) => {
     setCollapsed((prev) => {
@@ -228,7 +270,7 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
       };
       const actions: Record<string, () => void> = {
         "/": () => searchBox.current?.focus(),
-        f: () => void fitView({ padding: 0.1, duration: 300 }),
+        f: () => overview(300),
         // In Review mode E is the queue's Edit (ui-spec §9).
         e: () => !reviewing && stage && stage.collapsed && toggle(stage.node.id),
         c: () => stage && !stage.collapsed && toggle(stage.node.id),
@@ -254,7 +296,7 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
     selectedId,
     laidOut,
     select,
-    fitView,
+    overview,
     toggle,
     editing,
     graph,
@@ -356,104 +398,87 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
       <div
         role="toolbar"
         aria-label="Graph"
-        className="flex flex-wrap items-center gap-2 border-b bg-white px-2 py-1.5 text-sm"
+        className="flex h-10 shrink-0 items-center gap-2 border-b border-line bg-surface px-2"
       >
-        <div
-          role="group"
-          aria-label="Phase"
-          className="flex overflow-hidden rounded border bg-white"
-        >
+        <div role="group" aria-label="Phase" className="seg">
           {PHASES.map(([p, label]) => (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={phase === p}
-              className={`px-2 py-1 ${phase === p ? "bg-neutral-800 text-white" : "hover:bg-neutral-100"}`}
-              onClick={() => setPhase(p)}
-            >
+            <button key={p} type="button" aria-pressed={phase === p} onClick={() => setPhase(p)}>
               {label}
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-1 rounded border bg-white px-2 py-1">
-          <input
-            type="checkbox"
-            checked={dimReused}
-            onChange={(e) => setDimReused(e.target.checked)}
-          />
-          Dim reused
-        </label>
-        <label className="flex items-center gap-1 rounded border bg-white px-2 py-1">
-          <input
-            type="checkbox"
-            checked={showAuxiliary}
-            onChange={(e) => setShowAuxiliary(e.target.checked)}
-          />
-          Show auxiliary edges
-        </label>
         <form
           role="search"
-          className="flex items-center gap-1 rounded border bg-white px-2 py-0.5"
+          className="field flex w-56 items-center gap-1.5 px-2"
           onSubmit={(e) => {
             e.preventDefault();
             nextHit();
           }}
         >
+          <Search className="size-3.5 shrink-0 text-ink-3" aria-hidden />
           <input
             ref={searchBox}
             type="search"
             aria-label="Search nodes"
-            placeholder="Search  /"
-            className="w-36 outline-none"
+            placeholder="Search"
+            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setHit(-1);
             }}
           />
-          {query && (
-            <span className="text-xs text-neutral-500 tabular-nums" aria-live="polite">
+          {query ? (
+            <span className="shrink-0 text-xs text-ink-3 tabular-nums" aria-live="polite">
               {hits.length === 0 ? "no matches" : `${hit + 1 > 0 ? hit + 1 : "–"}/${hits.length}`}
             </span>
+          ) : (
+            <kbd className="kbd">/</kbd>
           )}
         </form>
-        <button
-          type="button"
-          className="rounded border bg-white px-2 py-1"
-          onClick={() => setAll(false)}
-        >
-          Expand all
-        </button>
-        <button
-          type="button"
-          className="rounded border bg-white px-2 py-1"
-          onClick={() => setAll(true)}
-        >
-          Collapse all
-        </button>
-        <label className="flex items-center gap-1 rounded border bg-white px-2 py-1">
-          <input
-            type="checkbox"
-            checked={showMinimap}
-            onChange={(e) => setShowMinimap(e.target.checked)}
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            aria-label="Expand all"
+            title="Expand all stages"
+            onClick={() => setAll(false)}
+          >
+            <ChevronsUpDown />
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            aria-label="Collapse all"
+            title="Collapse all stages"
+            onClick={() => setAll(true)}
+          >
+            <ChevronsDownUp />
+          </button>
+          <ViewMenu
+            options={[
+              ["Dim reused", dimReused, setDimReused],
+              ["Show auxiliary edges", showAuxiliary, setShowAuxiliary],
+              ["Minimap", showMinimap, setShowMinimap],
+            ]}
           />
-          Minimap
-        </label>
-        {onEdit && (
-          <label className="flex items-center gap-1 rounded border bg-white px-2 py-1">
-            <input
-              type="checkbox"
-              checked={editingGraph}
-              onChange={(e) => {
-                setEditingGraph(e.target.checked);
+          {onEdit && (
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={editingGraph}
+              onClick={() => {
+                setEditingGraph(!editingGraph);
                 setPicker(null);
               }}
-            />
-            Edit graph
-          </label>
-        )}
+            >
+              <PencilRuler />
+              Edit graph
+            </button>
+          )}
+        </div>
       </div>
-      <div className="min-h-0 flex-1">
+      <div ref={canvasBox} className="min-h-0 flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -485,14 +510,12 @@ function Canvas({ graph, layout = workerLayout, active = true, onEdit }: GraphCa
           }}
           minZoom={0.2}
           forceColorMode="light"
-          fitView
-          fitViewOptions={{ padding: 0.1 }}
           className={editing ? "mg-canvas mg-editing" : "mg-canvas"}
         >
-          <Background />
-          <Controls showInteractive={false} />
-          {showMinimap && <MiniMap pannable zoomable />}
-          <Panel position="top-right">
+          <Background color="#d6d4ce" gap={20} size={1} />
+          <Controls showInteractive={false} position="bottom-left" />
+          {showMinimap && <MiniMap pannable zoomable position="top-right" />}
+          <Panel position="bottom-right" className="!mb-6">
             <Legend />
           </Panel>
           {editing && picker && (
@@ -547,7 +570,7 @@ function TypePicker({
   return (
     <form
       aria-label={title}
-      className="flex items-center gap-2 rounded border bg-white p-2 text-sm shadow"
+      className="menu flex items-center gap-2 p-2"
       onSubmit={(e) => {
         e.preventDefault();
         onPick(type);
@@ -564,7 +587,7 @@ function TypePicker({
         aria-label="Type"
         autoFocus
         value={type}
-        className="rounded border px-1 py-0.5"
+        className="field"
         onChange={(e) => setType(e.target.value)}
       >
         {options.map((o) => (
@@ -573,12 +596,56 @@ function TypePicker({
           </option>
         ))}
       </select>
-      <button type="submit" className="rounded bg-neutral-800 px-2 py-0.5 text-white">
+      <button type="submit" className="btn btn-primary">
         Add
       </button>
-      <button type="button" className="rounded border px-2 py-0.5" onClick={onCancel}>
+      <button type="button" className="btn btn-ghost" onClick={onCancel}>
         Cancel
       </button>
     </form>
+  );
+}
+
+/** "View" options that change only how the canvas looks, in one menu to keep the toolbar to a row. */
+function ViewMenu({ options }: { options: [string, boolean, (on: boolean) => void][] }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (e.target instanceof Node && !root.current?.contains(e.target)) setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [open]);
+  return (
+    <div
+      ref={root}
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        className="btn btn-ghost"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <SlidersHorizontal />
+        View
+      </button>
+      {open && (
+        <div className="menu absolute top-full right-0 z-50 mt-1 w-52">
+          {options.map(([label, on, set]) => (
+            <label key={label} className="menu-item cursor-pointer">
+              <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+              {label}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

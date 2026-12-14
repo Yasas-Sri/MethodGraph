@@ -1,24 +1,36 @@
-// Export (architecture.md: `exports/`): pick a format, write it, show where it went. Mermaid and
-// DOT follow the canvas's phase filter; JSON is always the whole graph.
+// Export (architecture.md: `exports/`): a menu of formats; the written path is shown after. Mermaid
+// and DOT follow the canvas's phase filter; JSON is always the whole graph.
 
-import { useState } from "react";
+import { ChevronDown, Download } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useBackend } from "../../lib/backend/backendContext";
 import { backendError } from "../../lib/backend/errors";
 import { useReaderStore } from "../reader/readerStore";
 
 const FORMATS = [
-  ["json", "JSON"],
-  ["mermaid", "Mermaid"],
-  ["dot", "DOT"],
+  ["json", "JSON", "The whole graph, re-importable"],
+  ["mermaid", "Mermaid", "Flowchart text for Markdown"],
+  ["dot", "DOT", "Graphviz"],
 ] as const;
 
 export function ExportControl({ projectId }: { projectId: string }) {
   const backend = useBackend();
-  const [format, setFormat] = useState<(typeof FORMATS)[number][0]>("json");
   const phase = useReaderStore((s) => s.phase);
+  const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
 
-  async function run() {
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (e.target instanceof Node && !root.current?.contains(e.target)) setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [open]);
+
+  async function run(format: (typeof FORMATS)[number][0]) {
+    setOpen(false);
     try {
       setResult({
         ok: true,
@@ -30,30 +42,52 @@ export function ExportControl({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="flex items-center gap-1 text-sm">
-      <select
-        aria-label="Export format"
-        className="rounded border px-1 py-0.5"
-        value={format}
-        onChange={(e) => setFormat(e.target.value as typeof format)}
-      >
-        {FORMATS.map(([v, label]) => (
-          <option key={v} value={v}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="rounded border px-2 py-0.5" onClick={() => void run()}>
-        Export
-      </button>
+    <div
+      ref={root}
+      className="relative flex items-center gap-2"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
       {result && (
         <span
           role={result.ok ? "status" : "alert"}
-          className={`max-w-64 truncate text-xs ${result.ok ? "text-neutral-600" : "text-red-700"}`}
+          className={`max-w-56 truncate text-xs ${result.ok ? "text-ink-3" : "text-danger"}`}
           title={result.text}
         >
           {result.text}
         </span>
+      )}
+      <button
+        type="button"
+        className="btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Download />
+        Export
+        <ChevronDown className="-mr-0.5 text-ink-3" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Export format"
+          className="menu absolute top-full right-0 z-50 mt-1 w-60"
+        >
+          {FORMATS.map(([format, label, hint]) => (
+            <button
+              key={format}
+              type="button"
+              role="menuitem"
+              className="menu-item h-auto flex-col items-start gap-0 py-1.5"
+              onClick={() => void run(format)}
+            >
+              <span className="font-medium">{label}</span>
+              <span className="text-xs text-ink-3">{hint}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

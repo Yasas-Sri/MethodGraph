@@ -46,14 +46,14 @@ export function edgeLabelSize(e: ViewEdge): { width: number; height: number } | 
   };
 }
 
-export const LEAF_SIZE = { width: 200, height: 64 };
-export const COLLAPSED_STAGE_SIZE = { width: 270, height: 84 };
+export const LEAF_SIZE = { width: 184, height: 56 };
+export const COLLAPSED_STAGE_SIZE = { width: 240, height: 76 };
 const ROOT_OPTIONS = {
   "elk.algorithm": "layered",
   "elk.direction": "RIGHT",
   "elk.hierarchyHandling": "INCLUDE_CHILDREN",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "64",
-  "elk.spacing.nodeNode": "28",
+  "elk.layered.spacing.nodeNodeBetweenLayers": "40",
+  "elk.spacing.nodeNode": "24",
   // Labels get their own space in the layered layout, so they never sit under a node.
   "elk.edgeLabels.placement": "CENTER",
   "elk.spacing.edgeLabel": "4",

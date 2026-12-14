@@ -31,23 +31,15 @@ export function ParseStatus({
 }) {
   if (job && (job.status === "failed" || job.status === "cancelled")) {
     return (
-      <section aria-label="Parsing failed" className="space-y-3 p-4 text-sm">
-        <p role="alert" className="text-red-700">
+      <section aria-label="Parsing failed" className="space-y-3 p-4">
+        <p role="alert" className="text-danger">
           {failureText(job)}
         </p>
         <div className="flex gap-2">
-          <button
-            type="button"
-            className="rounded border px-3 py-1"
-            onClick={() => onRetry(parser)}
-          >
+          <button type="button" className="btn" onClick={() => onRetry(parser)}>
             Try again
           </button>
-          <button
-            type="button"
-            className="rounded border px-3 py-1"
-            onClick={() => onRetry(other(parser))}
-          >
+          <button type="button" className="btn" onClick={() => onRetry(other(parser))}>
             Try {NAMES[other(parser)]}
           </button>
         </div>
@@ -56,7 +48,7 @@ export function ParseStatus({
   }
   const p = job?.progress;
   return (
-    <section aria-label="Parsing" aria-busy="true" className="space-y-3 p-4 text-sm">
+    <section aria-label="Parsing" aria-busy="true" className="space-y-3 p-4">
       <div className="flex items-center gap-3">
         <span>
           Parsing with {NAMES[parser]}… {p?.message ?? "starting"}
@@ -67,7 +59,7 @@ export function ParseStatus({
           max={p?.total ?? undefined}
           value={p?.total ? p.current : undefined}
         />
-        <button type="button" className="rounded border px-2 py-0.5" onClick={onCancel}>
+        <button type="button" className="btn btn-sm" onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -75,7 +67,7 @@ export function ParseStatus({
         {[60, 45, 70, 40, 55, 65].map((w, i) => (
           <li
             key={i}
-            className="h-3 animate-pulse rounded bg-neutral-200"
+            className="h-3 animate-pulse rounded bg-line"
             style={{ width: `${w}%`, marginLeft: i % 3 ? "1.25rem" : 0 }}
           />
         ))}
@@ -97,9 +89,9 @@ export function ParseWarnings({
   const used: Parser = document.parser.name === "pymupdf" ? "pymupdf" : "docling";
   if (document.warnings.length === 0 && !canReparse) return null;
   return (
-    <section aria-label="Parser warnings" className="border-t p-4 text-sm">
+    <section aria-label="Parser warnings" className="border-t p-4">
       {document.warnings.length > 0 && (
-        <ul className="mb-2 list-disc space-y-1 pl-5 text-amber-800">
+        <ul className="mb-2 list-disc space-y-1 pl-5 text-warn">
           {document.warnings.map((w, i) => (
             <li key={i}>
               {w.message}
@@ -109,11 +101,7 @@ export function ParseWarnings({
         </ul>
       )}
       {canReparse && (
-        <button
-          type="button"
-          className="rounded border px-3 py-1"
-          onClick={() => onReparse(other(used))}
-        >
+        <button type="button" className="btn" onClick={() => onReparse(other(used))}>
           Parse again with {NAMES[other(used)]}
         </button>
       )}

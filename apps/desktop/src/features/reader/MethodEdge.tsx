@@ -48,23 +48,23 @@ export function MethodEdge(props: EdgeProps<MethodFlowEdge>) {
         markerEnd={markerEnd}
         interactionWidth={16}
         style={{
-          stroke: selected ? "#0ea5e9" : dataFlow ? "#404040" : "#8a8a8a",
+          stroke: selected ? "#2c5d8f" : dataFlow ? "#4b4c50" : "#9a988f",
           strokeWidth: (dataFlow ? 1.75 : 1) + (selected ? 1 : 0),
-          strokeDasharray: view.inferred ? "6 4" : undefined,
+          strokeDasharray: view.inferred ? "5 3" : undefined,
           opacity: view.edges.every((e) => e.review_status === "rejected") ? 0.3 : undefined,
         }}
       />
       {(text || view.count > 1) && (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan pointer-events-auto absolute z-10 flex items-center gap-1 rounded bg-white/90 px-1 text-[11px] whitespace-nowrap text-neutral-700"
+            className="nodrag nopan pointer-events-auto absolute z-10 flex items-center gap-1 rounded-[3px] bg-canvas/90 px-1 text-[11px] whitespace-nowrap text-ink-2"
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
             title={tooltip}
             data-testid={`edge-label-${id}`}
           >
             {text && <span>{text}</span>}
             {view.count > 1 && (
-              <span className="rounded bg-neutral-200 px-1 font-medium">×{view.count}</span>
+              <span className="rounded-[3px] bg-line px-1 font-medium">×{view.count}</span>
             )}
           </div>
         </EdgeLabelRenderer>

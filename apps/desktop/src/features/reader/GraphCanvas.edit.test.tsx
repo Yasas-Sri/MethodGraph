@@ -34,14 +34,14 @@ async function editCanvas() {
   const onEdit = vi.fn();
   render(<GraphCanvas graph={graph} layout={syncLayout} onEdit={onEdit} />);
   await waitFor(() => expect(nodeEl("stage_retrieval")).not.toBeNull());
-  fireEvent.click(screen.getByRole("checkbox", { name: "Edit graph" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit graph" }));
   return onEdit;
 }
 
 test("Edit graph is offered only with onEdit, and makes nodes draggable and connectable", async () => {
   const { unmount } = render(<GraphCanvas graph={graph} layout={syncLayout} />);
   await waitFor(() => expect(nodeEl("stage_retrieval")).not.toBeNull());
-  expect(screen.queryByRole("checkbox", { name: "Edit graph" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit graph" })).toBeNull();
   unmount();
   await editCanvas();
   await waitFor(() => expect(flow?.nodes?.every((n) => n.draggable && n.connectable)).toBe(true));
