@@ -1,5 +1,272 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. A quiet, neutral desktop look: warm greys, hairline borders, one ink colour for
+ * primary actions. Colour is reserved for meaning (ui-spec §3.2): novel, missing details,
+ * unsupported, training/inference, selection.
+ */
+@theme {
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans", "Helvetica Neue",
+    Arial, sans-serif;
+  --font-serif: "Source Serif 4", "Source Serif Pro", Charter, "Iowan Old Style", Georgia, serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  --color-canvas: #f6f6f4; /* app background, graph canvas */
+  --color-surface: #ffffff; /* panels, cards, inputs */
+  --color-subtle: #f1f0ed; /* panel headers, hover, segmented track */
+  --color-line: #e4e3df; /* hairline borders */
+  --color-line-strong: #cfcdc7; /* input and button borders */
+  --color-ink: #1c1d1f; /* text, primary buttons */
+  --color-ink-2: #4b4c50; /* secondary text */
+  --color-ink-3: #7c7d82; /* muted text, labels */
+
+  --color-accent: #2c5d8f; /* selection, focus, links */
+  --color-accent-soft: #e6eef7;
+  --color-novel: #c2410c; /* ★ new in this paper */
+  --color-novel-soft: #fdeee4;
+  --color-warn: #8f5a06; /* missing details */
+  --color-warn-soft: #fbf1d9;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-ok: #2f7a4b;
+  --color-ok-soft: #e7f3eb;
+  --color-train: #546c16; /* training phase */
+  --color-train-soft: #eef3df;
+  --color-infer: #2c5d8f; /* inference phase */
+  --color-infer-soft: #e6eef7;
+}
+
+@layer base {
+  /* Tailwind's bare `border` uses currentColor; here it means a hairline. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-size: 13px;
+    line-height: 1.45;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: #cfe0f1;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-ink);
+    width: 14px;
+    height: 14px;
+  }
+  progress {
+    appearance: none;
+    height: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--color-subtle);
+    border: 0;
+  }
+  progress::-webkit-progress-bar {
+    background: var(--color-subtle);
+  }
+  progress::-webkit-progress-value {
+    background: var(--color-accent);
+    border-radius: 999px;
+  }
+  progress::-moz-progress-bar {
+    background: var(--color-accent);
+    border-radius: 999px;
+  }
+  /* Thin, quiet scrollbars for the panels. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cfcdc7 transparent;
+  }
+}
+
+@layer components {
+  /* Buttons: secondary by default; .btn-primary for the one main action of a view. */
+  .btn {
+    @apply inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-[13px] font-medium whitespace-nowrap text-ink transition-colors select-none;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.03);
+  }
+  .btn:hover:not(:disabled) {
+    @apply bg-subtle;
+  }
+  .btn:active:not(:disabled) {
+    background: #e9e8e4;
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+  .btn svg {
+    @apply size-3.5 shrink-0;
+  }
+  .btn-primary {
+    @apply border-ink bg-ink text-white;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #34363a;
+  }
+  .btn-primary:active:not(:disabled) {
+    background: #000;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-ink-2;
+    box-shadow: none;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    @apply bg-subtle text-ink;
+  }
+  .btn-danger {
+    @apply border-transparent bg-transparent text-danger;
+    box-shadow: none;
+  }
+  .btn-danger:hover:not(:disabled) {
+    @apply bg-danger-soft;
+  }
+  .btn-sm {
+    @apply h-6 px-2 text-xs;
+  }
+  .btn-icon {
+    @apply w-7 px-0;
+  }
+  .btn-icon.btn-sm {
+    @apply w-6;
+  }
+  .btn[aria-pressed="true"] {
+    @apply border-line-strong bg-subtle text-ink;
+  }
+
+  /* Text inputs, selects and textareas. */
+  .field {
+    @apply h-7 min-w-0 rounded-md border border-line-strong bg-surface px-2 text-[13px] text-ink transition-[border-color,box-shadow] outline-none placeholder:text-ink-3;
+  }
+  .field:focus,
+  .field:focus-within {
+    @apply border-accent;
+    box-shadow: 0 0 0 3px rgb(44 93 143 / 0.15);
+  }
+  .field-sm {
+    @apply h-6 px-1.5 text-xs;
+  }
+  textarea.field {
+    @apply h-auto py-1.5;
+  }
+  select.field {
+    @apply appearance-none pr-7;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237c7d82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+  }
+
+  /* Segmented control: a group of aria-pressed buttons. */
+  .seg {
+    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md bg-subtle p-0.5;
+  }
+  .seg > button {
+    @apply h-6 rounded-[5px] px-2.5 text-[13px] font-medium text-ink-2 transition-colors;
+  }
+  .seg > button:hover {
+    @apply text-ink;
+  }
+  .seg > button[aria-pressed="true"] {
+    @apply bg-surface text-ink;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.08),
+      0 0 0 1px rgb(0 0 0 / 0.04);
+  }
+
+  /* Small labels on items: type, status, phase. */
+  .chip {
+    @apply inline-flex h-5 shrink-0 items-center gap-1 rounded bg-subtle px-1.5 text-[11px] leading-none font-medium whitespace-nowrap text-ink-2;
+  }
+
+  /* Tabs: an underline row. */
+  .tab {
+    @apply relative h-9 px-3 text-[13px] font-medium text-ink-3 transition-colors;
+  }
+  .tab:hover {
+    @apply text-ink;
+  }
+  .tab[aria-selected="true"] {
+    @apply text-ink;
+  }
+  .tab[aria-selected="true"]::after {
+    content: "";
+    @apply absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-ink;
+  }
+
+  /* Uppercase section headings in panels. */
+  .eyebrow {
+    @apply text-[11px] font-semibold tracking-[0.06em] text-ink-3 uppercase;
+  }
+
+  /* Floating menus, pickers and popovers. */
+  .menu {
+    @apply rounded-lg border border-line bg-surface p-1;
+    box-shadow:
+      0 10px 30px rgb(0 0 0 / 0.12),
+      0 2px 6px rgb(0 0 0 / 0.06);
+  }
+  .menu-item {
+    @apply flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-ink hover:bg-subtle;
+  }
+
+  /* Bars at the top of a panel. */
+  .panel-bar {
+    @apply flex h-10 shrink-0 items-center gap-2 border-b border-line bg-surface px-3;
+  }
+
+  .kbd {
+    @apply inline-flex h-4 min-w-4 items-center justify-center rounded border border-line-strong bg-surface px-1 font-mono text-[10px] text-ink-3;
+  }
+
+  .link {
+    @apply text-accent underline-offset-2 hover:underline;
+  }
+}
+
+/* ---- React Flow ------------------------------------------------------------------------- */
+
+.mg-canvas {
+  --xy-background-color: var(--color-canvas);
+  --xy-edge-stroke: #9a988f;
+  --xy-controls-button-background-color: var(--color-surface);
+  --xy-controls-button-background-color-hover: var(--color-subtle);
+  --xy-controls-button-border-color: var(--color-line);
+  --xy-minimap-background-color: var(--color-surface);
+}
+.mg-canvas .react-flow__controls {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.mg-canvas .react-flow__minimap {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+}
+.mg-canvas .react-flow__attribution {
+  background: transparent;
+  color: var(--color-ink-3);
+  font-size: 10px;
+}
+.mg-canvas .react-flow__attribution a {
+  color: inherit;
+}
+
 /* Expand/collapse re-layout animates node movement (ui-spec §3.1, <= 300 ms). */
 .mg-canvas .react-flow__node {
   transition:
@@ -12,7 +279,7 @@
 .mg-editing .react-flow__handle.react-flow__handle {
   width: 10px !important;
   height: 10px !important;
-  background: #737373 !important;
+  background: var(--color-ink-2) !important;
   border: 2px solid white !important;
 }
 .mg-canvas .react-flow__node.dragging {
