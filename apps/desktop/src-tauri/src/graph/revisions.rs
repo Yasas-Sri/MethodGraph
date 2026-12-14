@@ -8,7 +8,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::edit::{EditError, EditOp, apply_and_validate};
-use super::types::{Graph, Paper, ReproItem, ReproKey, ReproStatus, Revision, RevisionReason};
+use super::merge::merge;
+use super::types::{
+    Graph, MergeReport, Paper, ReproItem, ReproKey, ReproStatus, Revision, RevisionReason,
+};
 use super::validate::{Issue, validate};
 use crate::document::Document;
 use crate::fs_util::atomic_write;
@@ -102,6 +105,7 @@ impl GraphStore {
                 reason: RevisionReason::ManualCreation,
                 parent_revision: None,
                 extraction_run_id: None,
+                merge_report: None,
             },
             layout: None,
         };
@@ -142,6 +146,31 @@ impl GraphStore {
         Ok(store)
     }
 
+    /// Re-extraction (extraction-pipeline.md §8): merge a run's candidate into this graph and
+    /// write it as a `re_extraction` revision carrying the merge report. A candidate or merge
+    /// result with validation errors is refused and nothing changes.
+    pub fn merge_candidate(&mut self, candidate: &Path) -> Result<MergeReport, StoreError> {
+        let new: Graph = read_json(candidate)?
+            .ok_or_else(|| io(candidate)(std::io::Error::from(std::io::ErrorKind::NotFound)))?;
+        let report = validate(&new, self.document.as_ref());
+        if !report.errors.is_empty() {
+            return Err(StoreError::InvalidCandidate(report.errors));
+        }
+        let (mut merged, merge_report) = merge(&self.graph, &new);
+        let report = validate(&merged, self.document.as_ref());
+        if !report.errors.is_empty() {
+            return Err(StoreError::InvalidCandidate(report.errors));
+        }
+        self.flush()?; // the user's pending edits get their own revision first
+        merged.revision.number = self.last_file + 1;
+        merged.revision.parent_revision = (self.last_file > 0).then_some(self.last_file);
+        merged.revision.created_at = now();
+        write_graph(&self.dir.join(CURRENT_FILE), &merged)?;
+        self.graph = merged;
+        self.write_revision_file()?;
+        Ok(merge_report)
+    }
+
     /// Override the revision coalescing interval (tests; zero writes a file on every apply).
     pub fn with_interval(mut self, interval: Duration) -> Self {
         self.interval = interval;
@@ -168,6 +197,7 @@ impl GraphStore {
             reason: RevisionReason::UserEdit,
             parent_revision: (self.last_file > 0).then_some(self.last_file),
             extraction_run_id: None,
+            merge_report: None,
         };
         write_graph(&self.dir.join(CURRENT_FILE), &next)?;
         self.graph = next;

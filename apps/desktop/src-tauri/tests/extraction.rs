@@ -95,11 +95,8 @@ fn extraction_request_needs_a_document_and_numbers_runs() {
     );
     let mut lib = lib;
     lib.promote(&id, "run-010").unwrap();
-    assert_eq!(
-        code(lib.extraction_request(&id, provider).unwrap_err()),
-        "has_graph",
-        "re-extraction is P4-05"
-    );
+    // Re-extraction: a project with a graph gets the next run too (promote merges, P4-05).
+    assert_eq!(lib.extraction_request(&id, provider).unwrap().2, "run-011");
 }
 
 #[test]
@@ -130,7 +127,16 @@ fn promote_makes_the_candidate_revision_one() {
         lib.open_project(&id).unwrap().project.status,
         ProjectStatus::Extracted
     );
-    assert_eq!(code(lib.promote(&id, "run-001").unwrap_err()), "has_graph");
+    // Promoting again merges (re-extraction): the all-accepted fixture is kept as it is.
+    let report = lib.promote(&id, "run-001").unwrap();
+    assert_eq!(report, Default::default());
+    let merged = lib.open_project(&id).unwrap().graph.unwrap();
+    assert_eq!(merged.nodes, graph.nodes);
+    assert!(
+        dir.join(REVISIONS_DIR)
+            .join("0002-re_extraction.json")
+            .is_file()
+    );
 }
 
 #[test]
@@ -236,6 +242,7 @@ fn extract_cancel_resume_and_promote_with_the_real_worker() {
     assert_eq!(run["status"], "cancelled");
 
     // Second run: the answers saved before the cancel come from the cache.
+    let provider_again = provider.clone();
     let (params, log, second) = lib.extraction_request(&id, provider).unwrap();
     assert_eq!((first.as_str(), second.as_str()), ("run-001", "run-002"));
     let job = jobs.submit("extract_graph", params, Some(log));
@@ -255,5 +262,41 @@ fn extract_cancel_resume_and_promote_with_the_real_worker() {
     let graph = lib.open_project(&id).unwrap().graph.unwrap();
     assert!(graph.nodes.iter().any(|n| n.id == "stage_training"));
     assert_eq!(graph.revision.extraction_run_id.as_deref(), Some("run-002"));
+
+    // Re-extraction (P4-05): edit a node, run again (all cached), promote → merge.
+    let edited = graph.nodes[1].id.clone();
+    let ops: Vec<methodgraph_lib::graph::edit::EditOp> = serde_json::from_value(json!([
+        {"op": "update_node", "id": edited, "patch": {"name": "Renamed by the user"}}
+    ]))
+    .unwrap();
+    lib.apply_edits(&id, &ops).unwrap();
+    let before = lib.open_project(&id).unwrap().graph.unwrap();
+    let (params, log, third) = lib.extraction_request(&id, provider_again).unwrap();
+    let job = jobs.submit("extract_graph", params, Some(log));
+    let result = loop {
+        let e = next(&job);
+        if e["kind"] != "progress" {
+            break e;
+        }
+    };
+    assert_eq!(result["kind"], "result", "{result}");
+    let report = lib.promote(&id, &third).unwrap();
+    let after = lib.open_project(&id).unwrap().graph.unwrap();
+    let node = |g: &methodgraph_lib::graph::types::Graph| {
+        serde_json::to_vec(g.nodes.iter().find(|n| n.id == edited).unwrap()).unwrap()
+    };
+    assert_eq!(
+        node(&after),
+        node(&before),
+        "the edited node survives byte for byte"
+    );
+    assert_eq!(report.kept, std::slice::from_ref(&edited));
+    assert!(report.added.is_empty() && report.removed.is_empty());
+    assert_eq!(
+        report.replaced.len(),
+        after.nodes.len() + after.edges.len() - 1,
+        "everything else was unreviewed and is replaced"
+    );
+    assert_eq!(after.revision.merge_report.as_ref(), Some(&report));
     jobs.shutdown(Duration::from_secs(2));
 }

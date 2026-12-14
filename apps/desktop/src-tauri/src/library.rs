@@ -38,15 +38,7 @@ pub enum LibraryError {
     NoRun(String, String),
 }
 
-/// Outcome of promoting a candidate (extraction-pipeline.md §8); matches `MergeReport` in
-/// `Backend.ts`. The first extraction only adds; the other lists come with re-extraction (P4-05).
-#[derive(Debug, Default, serde::Serialize)]
-pub struct MergeReport {
-    pub kept: Vec<String>,
-    pub replaced: Vec<String>,
-    pub removed: Vec<String>,
-    pub added: Vec<String>,
-}
+pub use crate::graph::types::MergeReport;
 
 pub const EXTRACTION_DIR: &str = "extraction";
 pub const CANDIDATE_FILE: &str = "graph.candidate.json";
@@ -201,9 +193,6 @@ impl Library {
         if !dir.join(DOCUMENT_FILE).is_file() {
             return Err(LibraryError::NoDocument(id.into()));
         }
-        if dir.join(GRAPH_FILE).is_file() {
-            return Err(LibraryError::HasGraph(id.into()));
-        }
         let last = fs::read_dir(dir.join(EXTRACTION_DIR))
             .map(|entries| {
                 entries
@@ -224,8 +213,9 @@ impl Library {
         Ok((params, dir.join("logs/worker.log"), run_id))
     }
 
-    /// Make a run's candidate the project's first graph. A candidate with validation errors is
-    /// refused (a pipeline bug); so is a project that already has a graph (P4-05 merges).
+    /// Make a run's candidate the project's first graph, or merge it into the existing one
+    /// (re-extraction, extraction-pipeline.md §8). A candidate with validation errors is refused
+    /// (a pipeline bug).
     pub fn promote(&mut self, id: &str, run_id: &str) -> Result<MergeReport, LibraryError> {
         let dir = self.dir(id)?;
         let candidate = self.run_dir(id, run_id)?.join(CANDIDATE_FILE);
@@ -233,7 +223,16 @@ impl Library {
             return Err(LibraryError::NoRun(id.into(), run_id.into()));
         }
         if dir.join(GRAPH_FILE).is_file() {
-            return Err(LibraryError::HasGraph(id.into()));
+            if !self.open.contains_key(id) {
+                let store =
+                    GraphStore::open(&dir)?.ok_or_else(|| LibraryError::NoGraph(id.into()))?;
+                self.open.insert(id.to_string(), store);
+            }
+            let store = self
+                .open
+                .get_mut(id)
+                .ok_or_else(|| LibraryError::NoGraph(id.into()))?;
+            return Ok(store.merge_candidate(&candidate)?);
         }
         let store = GraphStore::from_candidate(&dir, &candidate)?;
         let g = store.graph();
